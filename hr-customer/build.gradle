@@ -1,0 +1,6 @@
+dependencies {
+    implementation project(':hr-core')
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
+}

@@ -1,0 +1,12 @@
+.git
+.gradle
+.gradle-home
+.gradle-dist
+.idea
+**/build
+frontend/node_modules
+frontend/dist
+.env
+local-files
+docs
+*.log

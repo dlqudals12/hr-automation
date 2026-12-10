@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mariadb://localhost:3307/hr_automation}
+    username: ${DB_USER:hr}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        physical_naming_strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+server:
+  port: 8080
+hr:
+  jwt:
+    secret-base64: ${JWT_SECRET_BASE64:}
+    expiration-minutes: 60
+  file:
+    storage-dir: ${FILE_STORAGE_DIR:./local-files}
+  local-admin:
+    enabled: ${LOCAL_ADMIN_ENABLED:false}
+    user-id: ${LOCAL_ADMIN_USER_ID:}
+    password: ${LOCAL_ADMIN_PASSWORD:}
+    email: ${LOCAL_ADMIN_EMAIL:}
+    user-name: ${LOCAL_ADMIN_USER_NAME:}
