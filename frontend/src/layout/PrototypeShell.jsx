@@ -10,7 +10,8 @@ export default function PrototypeShell({ children }) {
   const location = useLocation()
   const navigate = useNavigate()
   const { data, setData, reset } = usePrototype()
-  const activeItem = prototypeMenu.find(item => location.pathname.startsWith(`/prototype${item.path}`))
+  const activeItem = prototypeMenu.find(item => location.pathname === `/prototype${item.path}` ||
+    location.pathname.startsWith(`/prototype${item.path}/`))
   const activeSection = activeItem?.section || 'HR 운영'
   const [section, setSection] = useState(activeSection)
   const [collapsed, setCollapsed] = useState(false)

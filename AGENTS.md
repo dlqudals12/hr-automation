@@ -4,34 +4,55 @@
 - 답변, 분석, 변경 설명은 한국어로 작성한다. 확인된 사실과 추정을 구분한다.
 - 기존 `C:\practice\paymentModule\AGENTS.md` 및 소스 구조를 읽기 전용으로 참조한다. 이 문서와 SPECIFICATION.md가 우선한다. 기존 프로젝트의 결제·Ustra 전용 규칙은 가져오지 않는다. 참조 경로가 없으면 현재 문서로 진행한다.
 - 초기 개발 지시서의 승인 범위는 추가 확인 없이 구현, 빌드, 테스트까지 계속 진행한다. 분석만 요청한 경우 수정하지 않는다. 범위 밖 변경, 운영 접근, 배포는 별도 승인 필요.
-- 기존 미커밋 변경을 보존한다. `//!!!` 피드백은 반영 후 제거한다. 생성 산출물 대신 원본을 수정한다.
+- 기존 미커밋 변경을 보존한다. 생성 산출물 대신 원본을 수정한다. `//!!!`로 시작하는 주석은 사용자가 코드에 남긴 피드백이다. 해당 내용을 실제 코드와 요구사항에 비추어 판단하고 필요한 수정을 수행한다. 반영을 마친 `//!!!` 주석은 제거하며, 그대로 적용할 수 없으면 이유를 사용자에게 설명한다.
 - Java 21, Spring Boot 3.x 호환 안정 버전, Gradle multi module. 기존 프로젝트의 버전과 호환성을 확인하여 선택하고 기록한다.
-- 메서드에 짧은 Javadoc, 필요한 처리 단계에 주석, 문맥별 빈 줄. 불필요한 상속, 추상화, Setter, DTO 필드를 피한다. Entity 상태 변경은 의미 있는 메서드로 수행한다. 생성자 주입과 final 의존성을 사용한다.
-- 설정은 @ConfigurationProperties로 관리한다. 응답 DTO 변환은 해당 DTO에 둔다. 업무 DTO는 request/response로 구분한다.
+- 불필요한 상속, 추상화, Setter, DTO 필드를 피한다. Entity 상태 변경은 의미 있는 메서드로 수행한다. 생성자 주입과 final 의존성을 사용한다.
+- 설정은 `@ConfigurationProperties`로 관리한다. 응답 DTO 변환은 해당 DTO에 둔다.
 - find 접두어는 Spring Data JPA, search는 QueryDSL에 한정한다. 서비스 조회는 단수/복수 명사, 등록 register, 수정 update, 등록·수정 write, 삭제 delete. 업무 메서드 get/set 지양. Enum 고정 속성은 Enum에 둔다.
-- 패키지 구조는 기존 PaymentModule의 api/config/data/domain/event/global/schedule 관례를 따르되 필요한 것만 생성한다. 디자인 패턴은 필요할 때만 도입한다.
+- 패키지 구조는 기존 PaymentModule의 api/config/data/domain/event/global/schedule 관례를 따르되 필요한 것만 생성한다. 디자인 패턴은 필요할 때만 도입한다. `domain/{기능}`은 Controller·Service·업무 DTO, `data/repository/{기능}`은 Repository, `api/{외부시스템}`은 외부 호출과 전용 DTO·Enum, `config`는 프레임워크 설정, `event`는 이벤트·리스너, `schedule`은 예약 작업, `global`은 여러 기능의 공통 코드에 사용한다.
 - 사용자·팀·고객사·프로젝트·담당 그룹처럼 서로 다른 업무 기능은 각 모듈 안에서 `domain/{기능}`과 `data/repository/{기능}`으로 분리한다. 공통 인증 도우미와 모듈 간 계약은 `hr-core/global`에 둔다.
 - 문의 상태는 `inquiryStatus`로 명명하고, 명시적 변경은 Entity 메서드로 처리하며 상태 변경과 `inquiry_history` 저장을 한 트랜잭션에 묶는다. AI 실행 상태는 별도로 관리한다.
 - 기본 Compose는 MariaDB·단일 Spring Boot·Nginx 프런트만 기동한다. 개발용 포트 공개는 `compose.dev.yml`에 두고, 미구현 외부 연동은 기본 기동 경로에서 제외한다.
-- `/prototype`은 로그인·백엔드 없이 전체 업무 흐름을 확인하는 프런트 전용 프로토타입이다. Mock API는 실제 API와 분리하고, 입력한 예시 변경은 브라우저 로컬 저장소에만 보관한다. 실제 AI 계정·터미널·운영 시스템을 호출하지 않는다.
-- 백엔드 업무 DTO는 해당 도메인의 `dto/request`, `dto/response` 패키지에 각각 클래스로 둔다. 컨트롤러 내부 DTO와 업무 DTO record는 사용하지 않는다.
+- `/prototype`은 로그인·백엔드 없이 전체 업무 흐름을 확인하는 프런트 전용 화면이다. Mock API와 상태는 실제 API 호출 코드와 분리하고, 입력한 예시 변경은 브라우저 로컬 저장소에만 보관한다. 실제 AI 계정·터미널·운영 시스템을 호출하지 않는다.
+- 백엔드 업무 DTO는 해당 도메인의 `dto/request`, `dto/response` 패키지에 각각 클래스로 둔다. 요청·응답 어느 쪽도 아닌 내부 전달 DTO는 `dto`에 둔다. 컨트롤러 내부 DTO와 업무 DTO record는 사용하지 않는다.
 - 동적 조회 조건은 QueryDSL로 구현한다. `XxxRepository`의 확장 인터페이스는 `XxxRepositoryCustom`, 구현체는 `XxxRepositoryImpl`로 이름 짓는다. `search` 접두어는 이 QueryDSL 구현에만 사용한다.
+- QueryDSL 구현체의 `JPAQueryFactory` 필드는 `jpaQueryFactory`, Q 타입은 `private final QXxx xxx = QXxx.xxx;` 필드로 둔다. 동적 검색 조건은 의미 있는 이름의 private `BooleanExpression` 메서드로 분리하고, `jpaQueryFactory` 다음 줄부터 `.selectFrom`, `.where`, `.orderBy`, `.fetch`를 한 줄씩 작성한다.
 - 프런트엔드는 라우터, API 호출, 데이터 인터페이스, 화면 컴포넌트를 별도 디렉터리로 분리한다. 화면에서 직접 fetch하지 않는다.
-- 주석은 업무 이유와 처리 조건이 드러나도록 구체적으로 작성한다. 모든 Repository 인터페이스와 구현체 상단에 `/** ... */` Javadoc으로 역할과 조회 범위를 설명한다.
-- 백엔드 코드에서는 각 처리 줄의 목적이 보이도록 검증, 권한 판단, 상태 변경, 저장·조회 단계에 상세 주석을 단다. 단순 필드 선언이나 자명한 접근자에는 같은 설명을 반복하지 않는다.
+- 주석은 짧고 간단하게 쓰되 각 처리 줄의 업무 이유와 처리 조건이 드러나게 작성한다. 모든 Repository 인터페이스와 구현체 상단에 `/** ... */` Javadoc으로 역할과 조회 범위를 설명한다.
+- 백엔드 메서드 본문에서는 거의 모든 처리 줄 바로 위에 짧은 이유 주석을 단다. 검증, 권한 판단, 분기, 상태 변경, 저장·조회, 응답 조립·반환에도 각 줄을 작성한 이유를 적는다. 단순히 코드의 동작을 그대로 읽어 주는 설명은 피하고, 연속된 줄이 하나의 업무 이유를 공유할 때만 하나의 주석으로 묶는다. 필드 선언과 자명한 접근자에는 주석을 반복하지 않는다.
+- 이 주석 기준은 `hr-auth`의 사용자·인증·팀 기능을 포함한 모든 백엔드 업무 모듈에 동일하게 적용한다. 반환값을 제거하거나 처리 흐름을 바꾸면 관련 주석도 즉시 고치거나 삭제한다.
 - Controller는 Repository를 직접 주입하거나 호출하지 않는다. Controller는 요청/응답 처리만 맡고 조회, 권한, 검증, 상태 변경, 트랜잭션은 해당 도메인 Service를 거쳐 수행한다.
 - 의존성은 `final` 필드로 선언하고, 단순 생성자 주입은 Lombok `@RequiredArgsConstructor`를 사용한다. 생성자에 별도 검증이나 조립 로직이 필요한 경우에만 명시적 생성자를 둔다.
-- Java 코드의 형식은 읽기 전용 참조인 PaymentModule의 Controller/Service/DTO/Entity 관례를 따른다. Lombok `@Getter`, 필요한 응답 DTO의 `@Builder`, `getXxx()` 접근자, 한 줄에 한 처리문, 문맥별 빈 줄, 여러 줄 Javadoc과 처리 단계 주석을 사용한다. 다만 이 프로젝트의 보안·스키마 요구사항은 우선한다.
+- 주입 필드는 `service`, `repository` 같은 일반명이 아니라 `customerService`, `projectRepository`처럼 실제 타입의 역할로 이름 짓는다. 단순 조회 한 줄이나 `XxxResponse.from(entity)` 한 줄만 감싼 Service helper는 만들지 않는다. 반환을 없앤 코드에 남은 응답 변환 주석과 불필요한 빈 줄은 함께 제거한다.
+- Java 코드의 형식은 읽기 전용 참조인 PaymentModule의 Controller/Service/DTO/Entity 관례를 따른다. Lombok `@Getter`, 필요한 응답 DTO의 `@Builder`, `getXxx()` 접근자, 한 줄에 한 처리문, 문맥별 빈 줄, 여러 줄 Javadoc과 처리 단계 주석을 사용한다. 모든 `if` 분기 시작 전에는 반드시 한 줄을 비운다. 분기 설명 주석이 있으면 빈 줄 다음에 주석을 쓰고 그 바로 아래 `if`를 둔다. 다만 이 프로젝트의 보안·스키마 요구사항은 우선한다.
 - Controller에는 Swagger/OpenAPI의 `@Tag`, 각 API 메서드에는 `@Operation`과 주요 `@ApiResponse`를 작성한다. Swagger UI에서 JWT Bearer 인증을 입력할 수 있게 설정한다.
+- 요청·응답 DTO의 클래스와 노출 필드에는 `@Schema` 설명을 작성한다. 역할 권한은 `USER`, `ADMIN`만 사용하고 각 Controller API 메서드의 `@Secured`로 제한한다. Service에는 역할 어노테이션을 두지 않는다.
+- 조회·로그인처럼 데이터가 필요한 API만 공통 `SuccessResponse.of(data)`로 반환한다. 등록·수정·사용 여부 변경에서 반환값이 필요하지 않으면 Service는 `void`, Controller는 `SuccessResponse.ok()`를 사용한다. 업무·검증·DB 제약 오류는 공통 코드·메시지 응답으로 변환한다.
+
+## 패키지 및 코드 작성
+- 클래스명은 `{기능}Controller`, `{기능}Service`, `{Entity}Repository`처럼 역할을 드러낸다. 단건·목록 서비스 조회에는 각각 단수·복수 명사를 사용한다. 재시도·검증·상태 변경 등 별도 의미가 있는 업무 메서드는 그 의미를 이름에 적는다. private 메서드도 수행하는 처리나 판정 대상을 드러내고 모호한 약어를 피한다.
+- 업무 요청·응답 DTO 클래스명은 기본적으로 `{대상}Request`, `{대상}Response`로 작성한다. 행위를 구분해야 할 때만 `{대상}{행위}Request`, `{대상}{행위}Response`로 작성한다. 처음에는 행위를 생략할 수 있으며, 이후 같은 대상의 DTO가 추가되어 구분이 필요해지면 행위를 붙인다. 요청 DTO는 `dto/request`, 응답 DTO는 `dto/response`, 요청·응답 어느 쪽도 아닌 내부 전달 DTO는 `dto`에 둔다. Request·Response의 내부 클래스 DTO와 내부에서만 사용하는 DTO에도 같은 명명 기준을 적용한다. 내부 클래스는 해당 Request·Response 파일과 패키지에 둔다.
+- Controller는 경로·HTTP 메서드·요청 바인딩·입력 검증·응답 처리만 담당한다. 본문 DTO에는 필요한 경우 `@Valid @RequestBody`, 경로 식별자에는 `@PathVariable`, 선택 조회 조건에는 `@RequestParam`을 사용한다. 인증·권한 선언은 보안 설정과 일치시키고 업무 상태를 직접 변경하지 않는다.
+- Service는 대상 조회 → 권한·중복·참조 검증 → Entity 업무 메서드 호출 → 저장 → 응답 DTO 변환의 순서가 드러나게 작성한다. 읽기 전용 조회에는 `@Transactional(readOnly = true)`를 사용한다. 변경 트랜잭션은 함께 성공하거나 실패해야 하는 저장 작업을 기준으로 정한다. 외부 통신이 있으면 호출과 DB 트랜잭션의 경계를 업무 요구에 따라 명시한다.
+- Entity는 역할을 설명하는 클래스 상단 Javadoc, 보호된 기본 생성자와 필요한 Getter를 둔다. 생성용 Builder 또는 생성자는 실제 생성 경로에 맞춰 선택한다. 필드는 스키마의 테이블·컬럼명, 길이, null 허용 여부와 맞춘다. 모든 Entity 테이블과 컬럼에 의미가 드러나는 한글 DB `COMMENT`를 반드시 작성한다. 현재 Jakarta Persistence 3.1의 `@Table`·`@Column`에는 `comment` 속성이 없으므로 Entity에는 Hibernate `@Comment`를 사용하고, 그 설명을 `schema.sql`의 테이블·컬럼 `COMMENT`와 일치시킨다. 수정 가능한 값은 공개 Setter 대신 업무 의미가 있는 메서드에서 변경하고, 상태 변경 시각은 실제 상태가 달라질 때 갱신한다. 공통 생성·수정 감사 값은 `hr-core`의 BaseEntity에서 관리한다.
+- 요청 DTO는 API 단계별로 필요한 필드만 두고 필요한 입력 제약을 필드에 표시한다. 응답 DTO는 노출할 필드만 두고 Entity 변환을 해당 응답 DTO의 변환 메서드에 둔다. `@Getter`를 기본으로 하되 `@Builder`, 생성자, `@Setter`는 생성·직렬화 방식에 실제 필요한 경우에만 사용한다. 목록과 상세의 응답 구조가 같으면 불필요하게 분리하지 않는다.
+- 외부 시스템의 요청 DTO는 `api/{외부시스템}/dto/request`, 응답 DTO는 `api/{외부시스템}/dto/response`, 어느 쪽도 아닌 내부 전달 DTO는 `api/{외부시스템}/dto`에 둔다. 업무 DTO와 같은 `{대상}{행위}` 명명 기준을 적용한다. 외부 JSON 역직렬화에 필요한 Setter·기본 생성자·알 수 없는 필드 무시는 외부 응답 DTO에 한해 사용한다. 외부 응답 DTO를 내부 업무 응답으로 그대로 반환하지 않는다.
+- Repository의 단건 부재가 정상적인 조회는 `Optional<Entity>`, 목록은 `List` 또는 `Page`로 반환한다. 사용자·프로젝트 등 접근 범위는 조회 조건에 포함하고 페이징과 정렬은 목적에 맞춰 명시한다. 동시 변경을 막는 잠금은 필요한 조회에만 적용한다. 권한 판단과 업무 상태 결정은 Service에서 한다. 동적 조건과 QueryDSL Custom/Impl의 기존 규칙은 유지한다.
+- 외부 시스템별 API 클래스에 HTTP 호출을 모으고 URL·인증값은 해당 `@ConfigurationProperties`에서 받는다. HTTP 오류, 응답 본문 오류, 응답을 받지 못한 통신 실패를 구분한다. 외부 오류를 검증한 뒤 내부 업무 예외 또는 결과로 변환하고 인증 헤더·토큰·비밀값은 로그에서 가린다. 재시도·멱등성 정책은 해당 연동 요구사항을 확인한 뒤 정한다.
+- 외부 시스템 오류와 내부 업무 오류를 구분한다. ExceptionHandler에서 클라이언트에 전달할 HTTP 상태·오류 코드·안내 문구를 결정하고, 외부 오류 문구가 비어 있으면 정의된 기본 문구를 사용한다. 상태별 표시명·이력 유형·처리 대상 여부처럼 Enum 값에 고정된 속성은 해당 Enum에 둔다.
+- 비동기 후속 작업이 필요한 경우에만 이벤트와 리스너를 만든다. 리스너는 재전달·중복 실행과 실패 시 유지할 상태를 명시한다. Scheduler는 `@ConfigurationProperties`의 주기·유예시간을 사용한다. 한 건의 실패가 다른 건을 막지 않아야 하면 건별로 예외를 처리한다.
+- 공개 업무 메서드에는 목적이 드러나는 짧은 Javadoc을 작성한다. 파라미터·반환값에 오해의 여지가 있으면 `@param`·`@return`을 덧붙인다. 메서드 본문의 처리 줄에는 가능한 한 바로 위에 한 문장의 짧은 이유 주석을 작성한다. 한 줄에 한 처리문을 두고 처리 단계 사이를 빈 줄로 구분하며, `if` 앞의 빈 줄은 처리 단계와 관계없이 반드시 둔다.
 
 ## 모듈 및 DB
-- hr-automation만 실행 모듈, hr-core는 모든 Entity 및 공통 Enum/객체/예외, 나머지는 업무 모듈이다. 각 업무 모듈의 Repository는 해당 모듈에 둔다. core는 업무 모듈에 의존하지 않는다. 순환 의존 금지.
-- hr-schema.sql 기준: 테이블 snake_case, 컬럼 camelCase, BIGINT id (AUTO_INCREMENT 없음), DATETIME(6), createdBy/updatedBy는 로그인 ID, 모든 컬럼/테이블 한글 COMMENT, DB FK 없음. 서비스에서 참조 무결성 검증. 명시적 @Column 또는 naming strategy로 실제 컬럼명 일치.
+- hr-automation만 실행 모듈, hr-core는 모든 Entity 및 공통 Enum/객체/예외, 나머지는 업무 모듈이다. 사용자·인증 업무 모듈은 `hr-auth`로 명명하고 사용자 관련 Java 패키지와 클래스에는 `member` 대신 `user`를 사용한다. Entity 패키지는 Gradle 모듈 단위가 아니라 서로 밀접한 작은 기능 단위로 `hr-core/src/main/java/com/hr/core/data/model/entity/{기능}` 아래에 나눈다. 예를 들어 `entity.user`에는 사용자 설정과 관련된 `User`, `Team`, `TeamGroup`을 함께 두고, `entity.customer`에는 고객사 설정 관련 Entity를, `entity.project`에는 프로젝트 설정 관련 Entity를 둔다. 개별 Entity마다 하위 패키지를 만들지 않는다. `BaseEntity`처럼 여러 기능에 공통인 Entity 기반 클래스만 `entity` 바로 아래에 둔다. 각 업무 모듈의 Repository는 해당 모듈에 둔다. core는 업무 모듈에 의존하지 않는다. 순환 의존 금지.
+- 실행용 `schema.sql` 기준: 테이블과 컬럼은 대문자 snake_case, BIGINT ID (AUTO_INCREMENT 없음), DATETIME(6), CREATED_BY/UPDATED_BY는 로그인 ID, 모든 컬럼/테이블 한글 COMMENT를 사용한다. 설계된 DB FK와 UNIQUE 제약을 유지하고 서비스에서도 소속·참조 관계를 검증한다. 명시적 `@Table`·`@Column`으로 실제 명칭을 일치시킨다.
 - PK 생성은 기존 프로젝트 구현을 먼저 확인해 재사용 가능한 방식 선택. 없다면 충돌 안전한 애플리케이션 생성 방식을 채택하고 문서화한다. 브라우저에 BIGINT 식별자는 문자열로 전달한다.
+- `USER.ID`와 `CUSTOMER.ID`는 각 Entity의 PK 필드에 Hibernate용 `@Tsid`를 적용한다. `LOGIN_ID`는 사용자 로그인 문자열이며 PK와 혼동하지 않는다. 두 PK의 타입과 참조 ID 타입은 기존 `BIGINT`/`Long`을 유지한다. 다른 Entity는 `GeneratedIdEntity`에서 기존 `IdGenerator`를 사용한다.
 - 비밀번호는 BCrypt 등 검증된 해시 사용. 비밀값은 환경변수/보안 저장소로 관리하고 응답·로그·Git에 노출하지 않는다. DB schema 자동 파괴/갱신 금지.
 
 ## 검증 및 완료
 - 정상/실패/권한/중복 케이스 테스트, 실제 실행 여부 구분. 외부 연동은 기본 mock 또는 로컬 테스트만. 빌드 실패는 원인을 확인해 수정한다.
+- 테스트는 변경된 동작의 경계를 검증한다. 저장·트랜잭션이 핵심이면 로컬 테스트 DB로 검증하고 외부 API 호출만 대체한다. BIGINT 식별자의 JSON 문자열 변환처럼 직렬화 경계가 중요하면 실제 사용 중인 Jackson 설정으로 확인한다. 테스트 전용 외부 키나 입력값은 운영 설정에 넣지 않는다.
 - 운영 DB/SSH/ITSM/Jenkins, 실제 고객 데이터, 실제 AI 계정 접근 금지. 외부 서비스 호출, 커밋/push/배포는 명시적 승인 없이 금지.
 - README에 실행 방법, 환경변수, 구현 상태, 검증 결과, 남은 작업을 갱신한다. 수정 파일과 실제 행 번호를 보고한다. 확인 못한 항목을 명시한다.
 - 필요한 파일과 관련 구간만 탐색하고 반복 출력하지 않는다. 작업 중 진행 상태를 docs/PROGRESS.md에 기록하여 다음 세션에서 재개할 수 있게 한다.

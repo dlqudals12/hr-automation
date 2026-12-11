@@ -1,9 +1,12 @@
 package com.hr.customer.data.repository.project;
 
-import com.hr.core.data.model.entity.customer.Project;
+import com.hr.core.data.model.entity.project.Project;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 
 /**
- * 고객사 프로젝트의 등록과 PK 기반 조회를 담당한다.
+ * 프로젝트 관리의 단건 저장·조회와 동적 검색을 제공한다.
  */
-public interface ProjectRepository extends JpaRepository<Project, Long>, ProjectRepositoryCustom { }
+public interface ProjectRepository extends JpaRepository<Project, Long>, ProjectRepositoryCustom {
+    boolean existsByCustomerIdAndProjectCode(Long customerId, String projectCode);
+}

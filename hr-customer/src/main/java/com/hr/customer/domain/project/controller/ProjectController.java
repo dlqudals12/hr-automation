@@ -1,83 +1,86 @@
 package com.hr.customer.domain.project.controller;
 
-import com.hr.customer.domain.project.dto.request.EnvironmentRequest;
-import com.hr.customer.domain.project.dto.request.ProjectRequest;
-import com.hr.customer.domain.project.dto.request.ProjectUpdate;
-import com.hr.customer.domain.project.dto.response.EnvironmentResponse;
-import com.hr.customer.domain.project.dto.response.ProjectResponse;
+import com.hr.core.global.response.SuccessResponse;
 import com.hr.customer.domain.project.service.ProjectService;
+import com.hr.customer.domain.project.dto.request.ProjectRequest;
+import com.hr.customer.domain.project.dto.request.ProjectUpdateRequest;
+import com.hr.customer.domain.project.dto.request.ProjectUseRequest;
+import com.hr.customer.domain.project.dto.response.ProjectResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
+import org.springframework.security.access.annotation.Secured;
+import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
-@Tag(name = "프로젝트", description = "프로젝트 API")
+/**
+ * 프로젝트 관리 요청을 Service로 전달한다.
+ */
+@Tag(name = "프로젝트 관리")
 @RestController
-@RequestMapping("/api/projects")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class ProjectController {
 
-    private final ProjectService projects;
+    private final ProjectService projectService;
 
     /**
-     * 프로젝트 목록을 반환한다.
+     * 검색 조건에 맞는 목록을 반환한다.
      */
-    @Operation(summary = "프로젝트 목록을 반환한다.")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @GetMapping
-    public List<ProjectResponse> projects(Authentication authentication) {
-        return projects.projects(authentication.getName());
+    @Operation(summary = "프로젝트 관리 목록 검색")
+    @ApiResponse(responseCode = "200", description = "조회 성공")
+    @Secured({"ROLE_USER", "ROLE_ADMIN"})
+    @GetMapping("/projects")
+    public SuccessResponse<List<ProjectResponse>> projects(@RequestParam(required = false) Long customerId, @RequestParam(required = false) String projectName, @RequestParam(required = false) String projectCode, @RequestParam(required = false) Long groupId, @RequestParam(required = false) Long userId, @RequestParam(required = false) Boolean useYn) {
+        return SuccessResponse.of(projectService.projects(customerId, projectName, projectCode, groupId, userId, useYn));
     }
 
     /**
-     * 고객사 존재를 확인하고 프로젝트를 등록한다.
+     * 상세 정보를 반환한다.
      */
-    @Operation(summary = "고객사 존재를 확인하고 프로젝트를 등록한다.")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @PostMapping
-    public ProjectResponse register(@Valid @RequestBody ProjectRequest request) {
-        return projects.register(request);
+    @Operation(summary = "프로젝트 관리 상세 조회")
+    @ApiResponse(responseCode = "200", description = "조회 성공")
+    @Secured({"ROLE_USER", "ROLE_ADMIN"})
+    @GetMapping("/projects/{id}")
+    public SuccessResponse<ProjectResponse> project(@PathVariable Long id) {
+        return SuccessResponse.of(projectService.project(id));
     }
 
     /**
-     * 프로젝트 내용을 변경한다.
+     * 새 정보를 등록한다.
      */
-    @Operation(summary = "프로젝트 내용을 변경한다.")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @PutMapping("/{id}")
-    public ProjectResponse update(@PathVariable Long id, @Valid @RequestBody ProjectUpdate request) {
-        return projects.update(id, request);
+    @Operation(summary = "프로젝트 관리 등록")
+    @ApiResponse(responseCode = "200", description = "등록 성공")
+    @Secured("ROLE_ADMIN")
+    @PostMapping("/projects")
+    public SuccessResponse<Void> register(@Valid @RequestBody ProjectRequest request) {
+        projectService.register(request);
+        return SuccessResponse.ok();
     }
 
     /**
-     * 프로젝트 환경을 조회한다.
+     * 기존 정보를 수정한다.
      */
-    @Operation(summary = "프로젝트 환경을 조회한다.")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @GetMapping("/{id}/environments")
-    public List<EnvironmentResponse> environments(@PathVariable Long id) {
-        return projects.environments(id);
+    @Operation(summary = "프로젝트 관리 수정")
+    @ApiResponse(responseCode = "200", description = "수정 성공")
+    @Secured("ROLE_ADMIN")
+    @PutMapping("/projects/{id}")
+    public SuccessResponse<Void> update(@PathVariable Long id, @Valid @RequestBody ProjectUpdateRequest request) {
+        projectService.update(id, request);
+        return SuccessResponse.ok();
     }
 
     /**
-     * DEV/PROD 환경을 중복 없이 등록한다.
+     * 사용 여부를 변경한다.
      */
-    @Operation(summary = "DEV/PROD 환경을 중복 없이 등록한다.")
-    @ApiResponse(responseCode = "200", description = "OK")
-    @PostMapping("/{id}/environments")
-    public EnvironmentResponse registerEnvironment(@PathVariable Long id,
-                                                                                       @Valid @RequestBody EnvironmentRequest request) {
-        return projects.registerEnvironment(id, request);
+    @Operation(summary = "프로젝트 관리 사용 여부 변경")
+    @ApiResponse(responseCode = "200", description = "변경 성공")
+    @Secured("ROLE_ADMIN")
+    @PatchMapping("/projects/{id}/use")
+    public SuccessResponse<Void> use(@PathVariable Long id, @Valid @RequestBody ProjectUseRequest request) {
+        projectService.use(id, request.getUseYn());
+        return SuccessResponse.ok();
     }
 }

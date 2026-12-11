@@ -4,7 +4,7 @@ COPY gradle gradle
 COPY gradlew settings.gradle build.gradle ./
 COPY hr-automation hr-automation
 COPY hr-core hr-core
-COPY hr-member hr-member
+COPY hr-auth hr-auth
 COPY hr-customer hr-customer
 COPY hr-inquiry hr-inquiry
 COPY hr-file hr-file

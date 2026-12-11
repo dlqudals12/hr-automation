@@ -1,4 +1,4 @@
-const base = '/api'
+const base = '/api/v1'
 
 export async function request(path, { token, ...options } = {}) {
   const response = await fetch(`${base}${path}`, {
@@ -9,6 +9,9 @@ export async function request(path, { token, ...options } = {}) {
       ...options.headers
     }
   })
-  if (!response.ok) throw new Error(`요청 실패 (${response.status})`)
-  return response.status === 204 ? null : response.json()
+  const result = response.status === 204 ? null : await response.json()
+
+  if (!response.ok) throw new Error(result?.message || `요청 실패 (${response.status})`)
+
+  return result?.data ?? null
 }

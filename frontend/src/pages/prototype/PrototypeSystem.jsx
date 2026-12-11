@@ -1,16 +1,12 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
-import { PrototypeTitle, PrototypeModal, PrototypeEmpty } from '../../components/PrototypeUi.jsx'
-
-const integrationNames = { git: 'Git 연동 설정', itsm: 'ITSM 연동 설정', jenkins: 'Jenkins 연동 설정', files: '파일 서버 설정' }
+import { PrototypeTitle } from '../../components/PrototypeUi.jsx'
 
 export default function PrototypeSystem({ category, feature }) {
   const navigate = useNavigate()
   const { data, setData } = usePrototype()
   const [notice, setNotice] = useState('')
-  const [modal, setModal] = useState('')
-  const [setting, setSetting] = useState({ name: '', url: '', description: '' })
   const [theme, setTheme] = useState(data.preferences?.theme || 'LIGHT')
 
   if (category === 'login') return <main className="prototype-login"><section><span className="prototype-logo-mark">H</span><h1>HR Automation</h1>
@@ -35,22 +31,6 @@ export default function PrototypeSystem({ category, feature }) {
         <td>{customer.manager}</td><td><select value={customer.manager || ''} onChange={event => setData(current => ({ ...current, catalog: { ...current.catalog,
           customers: current.catalog.customers.map(item => item.id === customer.id ? { ...item, manager: event.target.value } : item) } }))}>
           {(data.catalog.users || []).map(user => <option key={user.id}>{user.name}</option>)}</select></td></tr>)}</tbody></table></section></>
-
-  if (category === 'integrations') return <><PrototypeTitle section="시스템 관리" title={integrationNames[feature] || '연동 설정'} description="설정 흐름을 확인하는 Mock 화면입니다."
-    actions={<button className="primary" onClick={() => setModal('add')}>+ 설정 추가</button>} />
-    <div className="prototype-info-note">실제 Git Clone, ITSM 요청, Jenkins 실행, 파일 서버 연결은 수행하지 않습니다.</div>
-    <section className="prototype-section"><h2>{integrationNames[feature]} 목록</h2>{(data.integrations?.[feature] || []).length ? <table><thead><tr><th>이름</th><th>주소</th><th>상태</th><th>관리</th></tr></thead><tbody>
-      {data.integrations[feature].map(item => <tr key={item.id}><td>{item.name}</td><td>{item.url}</td><td>Mock 설정</td>
-        <td><button onClick={() => setNotice(`${item.name}: Mock 연결 테스트 완료. 실제 접속은 하지 않았습니다.`)}>연결 테스트</button></td></tr>)}</tbody></table> :
-        <PrototypeEmpty>등록된 설정이 없습니다.</PrototypeEmpty>}</section>
-    {notice && <div className="prototype-info-note">{notice}</div>}
-    {modal && <PrototypeModal title="연동 설정 추가" onClose={() => setModal('')} footer={<><button onClick={() => setModal('')}>취소</button><button className="primary" onClick={() => {
-      setData(current => ({ ...current, integrations: { ...current.integrations, [feature]: [...(current.integrations?.[feature] || []), { ...setting, id: String(Date.now()) }] } }))
-      setModal(''); setSetting({ name: '', url: '', description: '' })
-    }}>저장</button></>}><div className="prototype-form-grid"><label>설정명<input value={setting.name} onChange={event => setSetting(current => ({ ...current, name: event.target.value }))} /></label>
-      <label>주소<input value={setting.url} onChange={event => setSetting(current => ({ ...current, url: event.target.value }))} placeholder="example.invalid" /></label>
-      <label className="span-two">설명<textarea value={setting.description} onChange={event => setSetting(current => ({ ...current, description: event.target.value }))} /></label></div>
-      <p className="prototype-muted">인증정보는 프로토타입에 입력하지 마세요.</p></PrototypeModal>}</>
 
   if (category === 'system' && feature === 'history') return <><PrototypeTitle section="시스템 관리" title="시스템 이력" />
     <section className="prototype-section"><h2>최근 변경</h2><table><thead><tr><th>일시</th><th>대상</th><th>내용</th><th>작업자</th></tr></thead><tbody>

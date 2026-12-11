@@ -1,69 +1,47 @@
 # HR 자동화 플랫폼
 
-Java 21·Spring Boot 3.5.7 기반 Gradle 다중 모듈과 React/Vite 화면으로 구성한 내부 업무 플랫폼 초기 구현입니다. 실행 가능한 Spring Boot 애플리케이션은 `hr-automation` 하나입니다. `hr-core`는 Entity·공통 계약·인증 도우미를 제공하고, 업무 코드는 member/customer/inquiry/file 모듈에 둡니다.
+Java 21·Spring Boot 3.5.7 Gradle 다중 모듈과 React/Vite 기반 프로젝트입니다. 팀·그룹·사용자·고객사·담당자·프로젝트·설정 항목·프로젝트 설정의 관리 API와 프런트 전용 `/prototype`을 포함합니다. 문의·파일·AI 업무 백엔드와 실제 외부 연동은 아직 구현하지 않았습니다.
 
-소스 저장소: https://github.com/dlqudals12/hr-automation
+## 현재 구현
 
-## Docker Compose 전체 실행
+- 백엔드: `hr-automation` 단일 실행 모듈, `hr-core` 공통 Entity, `hr-auth`의 인증·팀·그룹·사용자, `hr-customer`의 고객사·담당자·프로젝트·설정 항목·프로젝트 설정입니다. 각 관리 기능은 Controller → Service → Repository로 처리하며 동적 목록 검색은 QueryDSL을 사용합니다.
+- API 응답: 조회·로그인은 `{status, code, message, data}`, 등록·수정·사용 여부 변경은 `{status, code, message, data: null}`을 반환합니다. 오류는 `{status, code, message}` 형식입니다. `USER`·`ADMIN` 접근 권한은 Controller의 `@Secured`로 제한합니다. 요청·응답 DTO의 Swagger 설명은 `@Schema`에 작성했습니다.
+- 실제 API 프런트: 로그인, 사용자 목록·등록·수정·사용 여부 변경, 개인 설정의 테마 기능입니다. API 기본 경로는 `/api/v1`이며 다른 관리 API의 실제 화면은 아직 연결하지 않았습니다.
+- Mock 프로토타입: `/prototype`에서 로그인·백엔드 없이 대시보드, 문의 목록·상세, AI 작업 세션, 지침·프롬프트·카테고리·처리 조건 화면을 탐색할 수 있습니다. 입력값은 브라우저 `localStorage`에만 저장됩니다. 실제 AI·Git·DB·ITSM·터미널은 호출하지 않습니다.
+- DB 초기 스키마: `TEAM`, `TEAM_GROUP`, `USER`, `CUSTOMER`, `CUSTOMER_MANAGER`, `PROJECT`, `SETTING_CODE`, `PROJECT_SETTING`, `USER_SETTING`입니다. 설계된 FK와 UNIQUE 제약을 포함하며 기존 DB 볼륨에는 자동 적용되지 않습니다.
+- ID 생성: `USER.ID`와 `CUSTOMER.ID`는 Hibernate용 `@Tsid`로 생성하고 `BIGINT`로 저장하며 API에서는 십진 문자열로 전달합니다. `LOGIN_ID`는 기존 로그인 문자열이고, 다른 Entity는 `GeneratedIdEntity`의 기존 `IdGenerator`를 사용합니다. 기존 행의 ID는 변경하지 않습니다.
+- 공통 실행 인프라: Compose, Nginx, Swagger, health check. `hr-rag`는 health 전용 선택 프로필이며 기본 실행에서는 제외됩니다.
 
-Docker Desktop의 Linux 엔진을 시작한 뒤 프로젝트 루트에서 실행합니다. `.env.example`을 `.env`로 복사하고 `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET_BASE64`를 각자 생성한 값으로 바꾸세요. `.env`는 Git에서 제외됩니다. JWT 비밀값은 최소 32바이트 난수를 Base64로 인코딩한 값이어야 합니다. 로컬 관리자 자동 생성은 기본 비활성화입니다. 필요한 경우에만 `compose.dev.yml`의 `local` 프로필과 `LOCAL_ADMIN_ENABLED=true`, 12자 이상의 관리자 비밀번호를 사용합니다.
+## 로컬 빌드
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'
+./gradlew.bat :hr-automation:bootJar -x test
+cd frontend
+npm ci
+npm run build
+```
+
+2026-12-11에 프런트 `npm run build`, 백엔드 `:hr-automation:bootJar :hr-auth:compileTestJava -x test --offline`이 통과했습니다. 요청에 따라 테스트와 실제 서비스 기동은 수행하지 않았습니다. 백엔드는 설치된 Java 21과 기존 Gradle 사용자 캐시를 사용해 빌드했습니다.
+
+프런트만 확인하려면 `cd frontend`, `npm ci`, `npm run dev`를 실행한 뒤 표시된 주소의 `/prototype`으로 접속합니다(기본 `http://localhost:5173/prototype`). 문의 1001은 분석 전, 1002는 추가 정보 필요, 1003은 완료와 처리 이력 예시입니다. 문의 상세의 작업 실행에서 처리 조건·추가 지시·예상 작업을 선택하고 AI 작업 세션에서 Mock 최초 분석·추가 대화·재분석·해결 실행을 확인할 수 있습니다.
+
+## Docker Compose 실행
+
+Docker Desktop 실행 후 `.env.example`을 `.env`로 복사하고 DB 비밀번호와 `JWT_SECRET_BASE64`를 설정합니다. 암호화 대상 프로젝트 설정값을 저장하려면 `PROJECT_SETTING_KEY_BASE64`에 16·24·32바이트 AES 키의 Base64 값을 지정합니다. PowerShell에서는 `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`로 32바이트 키를 생성할 수 있습니다. 키가 없으면 해당 값의 저장 요청을 거절합니다. 비밀값을 Git에 추가하지 마세요.
 
 ```powershell
 Copy-Item .env.example .env
-# .env의 비밀값을 편집합니다.
+# .env 편집
+
 docker compose up --build -d
 docker compose ps
 docker compose logs -f backend
 docker compose down
 ```
 
-웹 화면은 기본 `http://localhost:8088`, 프로토타입은 `http://localhost:8088/prototype`, Swagger UI는 `http://localhost:8088/swagger-ui/index.html`입니다. Nginx가 `/api/`를 백엔드로 프록시하며 SSE를 위한 HTTP/1.1·버퍼 해제·긴 읽기 제한 시간을 설정했습니다. 기본 Compose는 DB/API 포트를 호스트에 공개하지 않습니다. DB 및 파일 데이터는 각각 `hr-db`, `hr-files` Docker volume에 보존됩니다. `docker compose down -v`는 이 데이터를 삭제하므로 사용 시 주의하세요.
+프런트 주소는 기본 `http://localhost:8088`, Swagger UI는 `http://localhost:8088/swagger-ui/index.html`입니다. 개발용 DB/API 포트가 필요한 경우 `docker compose -f compose.yml -f compose.dev.yml up --build -d`를 사용합니다. 재빌드는 `docker compose build --no-cache` 후 `docker compose up -d`, 로그는 `docker compose logs -f mariadb backend frontend`로 확인합니다. DB와 파일 볼륨은 `docker compose down` 후에도 남습니다. 신규 DB 볼륨에서만 `schema.sql`이 초기 적용되므로 기존 DB 스키마는 별도 검토가 필요합니다.
 
-프런트만 실행해 전체 화면 프로토타입을 검토할 수도 있습니다. 백엔드나 DB는 필요하지 않습니다.
+## 다음 작업
 
-```powershell
-cd C:\project\hr-automation\frontend
-npm ci
-npm run dev
-```
-
-표시된 Vite 주소 뒤에 `/prototype`을 붙입니다(기본 `http://localhost:5173/prototype`). 대시보드, 문의 목록·상세·등록, 별도 창 AI 대화방, 고객사·프로젝트, AI 관리와 시스템 관리 메뉴가 연결됩니다. 프로토타입 변경 내용은 이 브라우저의 `localStorage`에만 저장되며, 상단 사용자 메뉴에서 초기화할 수 있습니다. Mock 실행은 실제 CLI·AI·Git·DB·SSH·Jenkins와 연결되지 않습니다.
-
-개발용 DB/API 포트를 호스트에서 써야 할 때만 두 파일을 함께 지정합니다.
-
-```powershell
-docker compose -f compose.yml -f compose.dev.yml up --build -d
-docker compose -f compose.yml -f compose.dev.yml logs -f
-docker compose -f compose.yml -f compose.dev.yml down
-```
-
-재빌드는 `docker compose build --no-cache` 후 `docker compose up -d`로 수행합니다. 서비스별 로그는 `docker compose logs -f mariadb backend frontend`로 확인합니다. `docker compose config`로 치환된 설정을 확인할 때 비밀값이 출력될 수 있으므로 결과를 공유하지 마세요. Compose의 health check는 MariaDB, 백엔드 `/health`, Nginx `/health` 순서로 기동을 확인합니다. DB 초기 스키마는 **새 volume의 첫 기동에만** `schema.sql`로 생성됩니다. 기존 DB에는 자동 스키마 변경을 하지 않습니다.
-
-`hr-rag`와 Vector DB는 별도 Compose profile로 기본 기동에서 제외됩니다. 필요할 때 `docker compose --profile rag up -d hr-rag` 또는 `docker compose --profile vector up -d vector-db`로 각각 활성화합니다. 개발용 포트 공개가 필요하면 위 명령에 `-f compose.yml -f compose.dev.yml`을 추가합니다. 현재 RAG 서비스는 `/health`만 제공하며 임베딩·검색·외부 모델 호출은 구현하지 않았습니다. Vector DB는 저장 volume만 준비했고 Java 앱에 연결하지 않았습니다.
-
-## 로컬 개발
-
-Java 21과 Node.js를 준비하고 MariaDB를 실행한 뒤 `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET_BASE64`를 환경변수로 지정합니다. 기본 DB URL은 `jdbc:mariadb://localhost:3307/hr_automation`입니다. 프런트 개발 서버는 `/api`를 localhost:8080으로 프록시합니다.
-
-```powershell
-./gradlew :hr-automation:bootRun
-cd frontend
-npm ci
-npm run dev
-```
-
-빌드 검증은 `./gradlew build`와 `cd frontend; npm run build; npm run test:prototype`입니다. 프로토타입 검사 스크립트는 39개 메뉴·상세 URL을 렌더링합니다. 이 작업 환경에서는 Java 21을 `C:\Program Files\Java\jdk-21.0.12.1`에서 사용했습니다. 기본 Gradle 사용자 경로의 한글 문자 문제를 피하기 위해 ASCII 경로의 `GRADLE_USER_HOME`을 사용했습니다. Mockito agent는 Gradle 테스트 JVM 시작 단계에 로드하도록 설정했습니다.
-
-## 문의 상태와 DB 변경
-
-`InquiryStatus`는 `RECEIVED`, `ANALYZING`, `ANALYZED`, `RESOLVING`, `VERIFYING`, `RESOLVED`, `COMPLETED`, `ON_HOLD`입니다. 최초 등록은 `RECEIVED`이며 최초 이력도 기록합니다. 상태는 별도 API `PATCH /api/inquiries/{id}/status`에서 변경합니다. 단순 문의는 중간 상태를 건너뛸 수 있습니다. 현재 상태는 `inquiry.inquiryStatus`, 마지막 변경 시각은 `statusChangedAt`, 변경 기록은 `inquiry_history`에 저장됩니다. 내용 수정 API는 상태를 바꾸지 않습니다. 목록의 상태별 건수는 페이지 크기와 관계없이 허용된 고객사 전체에서 계산합니다. AI 실행 상태 및 ITSM 상태 매핑은 이 상태와 연결하지 않았습니다.
-
-기존 DB의 이전 `inquiry.status` 컬럼에는 [수동 마이그레이션](hr-automation/src/main/resources/sql/migration/V2__inquiry_status_history.sql)을 **백업과 스키마 확인 후 한 번만** 적용해야 합니다. 애플리케이션은 JPA `validate`를 사용하므로 기존 DB에 마이그레이션 없이 새 버전을 실행하면 시작되지 않습니다. 이전 레코드의 `statusChangedAt`은 기존 `updatedAt`으로 채우며, 과거 상태 변경 이력은 복원하지 않습니다.
-
-## 구현 상태와 검증
-
-- 구현: 회원·팀·개인 설정, 고객사·프로젝트·담당 그룹 기본 업무, 문의 등록·검색·상세·상태 변경 이력, 로컬 파일 저장·다운로드, JWT 인증, Swagger, 기본 React 화면과 프런트 단독 실행용 전체 업무 `/prototype`.
-- 제한: 실제 백엔드의 AI 모듈과 RAG/Vector DB, ITSM·Git·DB·SSH·Jenkins 연동은 기본 실행 경로에서 제외했습니다. 백엔드 문의 첨부와 실제 AI 대화는 아직 완성되지 않았습니다. 프로토타입에서는 화면 검토용 예시를 브라우저에만 저장합니다.
-- 확인: 백엔드 전체 `build`와 상태 변경 테스트 통과, 프런트 `npm run build` 성공, 운영·개발·선택 profile Compose `config --quiet` 통과. Docker Desktop 실행 명령이 로컬 설치 레지스트리 경로를 찾지 못해 이미지 빌드·컨테이너 기동·MariaDB 실제 연결은 확인하지 못했습니다. 로컬 Python 실행기도 사용할 수 없어 RAG 프로세스 실행은 확인하지 못했습니다.
-
-작업 재개 항목은 [진행 기록](docs/PROGRESS.md)에 적었습니다.
+기존 MariaDB 볼륨은 새 스키마로 자동 변경되지 않으므로 데이터 보존 계획과 마이그레이션을 먼저 정해야 합니다. 이번 작업에서는 빌드만 확인했으며 DB 연결, API 동작, 화면 클릭은 확인하지 않았습니다. 시스템 관리의 별도 연동 관리 메뉴는 보류했고, 프로토타입의 Git·ITSM 설정 위치는 프로젝트 상세로 옮겼습니다. v0.3 개발설계명세는 후속 개발 방향의 참고 자료입니다. 자세한 범위는 [진행 기록](docs/PROGRESS.md)을 참고하세요.

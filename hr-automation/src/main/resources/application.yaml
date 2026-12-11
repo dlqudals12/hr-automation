@@ -28,3 +28,5 @@ hr:
     password: ${LOCAL_ADMIN_PASSWORD:}
     email: ${LOCAL_ADMIN_EMAIL:}
     user-name: ${LOCAL_ADMIN_USER_NAME:}
+  setting-secret:
+    key-base64: ${PROJECT_SETTING_KEY_BASE64:}

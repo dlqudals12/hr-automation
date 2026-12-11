@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
 import { PrototypeTitle, PrototypeModal, PrototypeStatus, PrototypeEmpty } from '../../components/PrototypeUi.jsx'
 import PrototypeMarkdown from '../../components/PrototypeMarkdown.jsx'
+import { conditionOptions, defaultConditions } from '../../interfaces/prototypeWorkflow.js'
 
 const instructionTypes = [
   ['COMPANY_GLOBAL', '회사 전체 공통', '회사', '-'], ['COMPANY_PROJECT', '회사 프로젝트별', '회사', '인사 포털'],
@@ -23,6 +24,8 @@ export default function PrototypeAiAdmin({ feature, sub }) {
   const [preview, setPreview] = useState(false)
   const [guardInput, setGuardInput] = useState('담당자 email@example.com에게 문의하세요.')
   const [guardResult, setGuardResult] = useState('')
+  const [globalConditions, setGlobalConditions] = useState({ ...defaultConditions, ...data.globalConditions })
+  const [categoryName, setCategoryName] = useState('')
   const accounts = data.accounts || []
   const rules = data.guardrails?.length ? data.guardrails : baseRules
 
@@ -57,6 +60,7 @@ export default function PrototypeAiAdmin({ feature, sub }) {
   }
 
   const title = ({ agents: 'AI Agent 설정', accounts: 'AI 계정 관리', models: '모델 설정', instructions: 'AGENTS.md 지침 관리',
+    categories: '카테고리 관리', conditions: '처리 조건 설정',
     mcp: 'MCP 설정', guardrails: '가드레일 관리', runs: 'AI 실행 현황', usage: 'AI 사용 이력', tokens: '토큰 사용량' })[feature] || feature
 
   return <><PrototypeTitle section="AI 관리" title={title} description="연결되지 않은 항목은 화면용 예시로 표시합니다."
@@ -70,6 +74,25 @@ export default function PrototypeAiAdmin({ feature, sub }) {
       <label>기본 Agent<select value={data.preferences?.agent || 'CODEX'} onChange={event => setData(current => ({ ...current, preferences: { ...current.preferences, agent: event.target.value } }))}><option>CODEX</option><option>CLAUDE_CODE</option></select></label>
       <label>모델<select value={data.preferences?.model || '기본 모델'} onChange={event => setData(current => ({ ...current, preferences: { ...current.preferences, model: event.target.value } }))}><option>기본 모델</option><option>분석 모델</option></select></label>
       <label>Reasoning<select value={data.preferences?.reasoning || 'MEDIUM'} onChange={event => setData(current => ({ ...current, preferences: { ...current.preferences, reasoning: event.target.value } }))}><option>LOW</option><option>MEDIUM</option><option>HIGH</option></select></label></div></section>}
+    {feature === 'conditions' && <section className="prototype-section"><h2>Global 처리 조건 기본값</h2>
+      <p className="prototype-muted">신규 문의에만 복사됩니다. 기존 문의의 저장 조건은 소급 변경되지 않습니다.</p>
+      <div className="prototype-condition-grid">{conditionOptions.map(([key, label]) => <label className="prototype-check" key={key}>
+        <input type="checkbox" checked={Boolean(globalConditions[key])} onChange={event => setGlobalConditions(current => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}</div>
+      <div className="prototype-inline-actions"><button onClick={() => setGlobalConditions({ ...defaultConditions })}>전체 선택</button>
+        <button onClick={() => setGlobalConditions(Object.fromEntries(conditionOptions.map(([key]) => [key, false])))}>전체 해제</button>
+        <button className="primary" onClick={() => setData(current => ({ ...current, globalConditions }))}>기본값 저장</button></div>
+      <p className="prototype-muted">이 설정은 작업 허용 범위이며 회사 보안 정책과 운영 승인 기준을 변경하지 않습니다.</p></section>}
+    {feature === 'categories' && <section className="prototype-section"><h2>문의 카테고리</h2>
+      <p className="prototype-muted">분류는 문의 제목·내용과 활성 카테고리만 사용하는 Mock 예시입니다. 실제 AI 분류는 수행하지 않습니다.</p>
+      <div className="prototype-inline-actions"><input value={categoryName} placeholder="새 카테고리명" onChange={event => setCategoryName(event.target.value)} />
+        <button className="primary" disabled={!categoryName.trim()} onClick={() => { setData(current => ({ ...current,
+          categories: [...(current.categories || []), { id: `cat-${Date.now()}`, name: categoryName.trim(), enabledYn: true, order: (current.categories || []).length + 1 }] })); setCategoryName('') }}>등록</button></div>
+      <div className="prototype-table-wrap"><table><thead><tr><th>순서</th><th>카테고리명</th><th>사용 여부</th><th>관리</th></tr></thead><tbody>
+        {(data.categories || []).map(category => <tr key={category.id}><td>{category.order}</td><td>{category.name}</td><td>{category.enabledYn ? '사용' : '미사용'}</td>
+          <td><button onClick={() => { const name = window.prompt('카테고리명', category.name); if (!name?.trim()) return
+            setData(current => ({ ...current, categories: current.categories.map(item => item.id === category.id ? { ...item, name: name.trim() } : item) })) }}>수정</button>
+            <button onClick={() => setData(current => ({ ...current, categories: current.categories.map(item => item.id === category.id ? { ...item, enabledYn: !item.enabledYn } : item) }))}>
+              {category.enabledYn ? '비활성화' : '활성화'}</button></td></tr>)}</tbody></table></div></section>}
     {feature === 'accounts' && <section className="prototype-section"><div className="prototype-section-head"><h2>AI 계정 목록</h2><small>{accounts.length}건</small></div>
       <div className="prototype-table-wrap"><table><thead><tr><th>계정명</th><th>Agent</th><th>소유 범위</th><th>소유자</th><th>인증 상태</th><th>활성화</th><th>실행 수</th><th>최근 사용</th><th>관리</th></tr></thead>
         <tbody>{accounts.map(account => <tr key={account.id}><td>{account.name}</td><td>{account.agent}</td><td>{account.scope}</td><td>{account.owner}</td>
@@ -99,6 +122,14 @@ export default function PrototypeAiAdmin({ feature, sub }) {
     {feature === 'mcp' && <section className="prototype-section"><h2>도구 목록</h2><div className="prototype-info-note">실제 도구 연결은 기본 비활성화입니다. 아래 항목은 설정 화면 예시입니다.</div>
       <table><thead><tr><th>도구</th><th>용도</th><th>상태</th><th>연결 테스트</th></tr></thead><tbody>
         {['Git', 'DB 조회', '로그 조회', 'SSH', 'Jenkins'].map(name => <tr key={name}><td>{name}</td><td>{name} 작업 도구</td><td>미연결</td><td><button onClick={() => setModal('mock-connection')}>Mock 테스트</button></td></tr>)}</tbody></table></section>}
+    {feature === 'runs' && <section className="prototype-section"><h2>프로젝트 + 카테고리 실행 대기열 · Mock</h2>
+      <p className="prototype-muted">같은 조합의 문의를 순차 실행하는 화면 예시입니다. 실제 실행 슬롯이나 Agent 세션은 사용하지 않습니다.</p>
+      <div className="prototype-table-wrap"><table><thead><tr><th>문의</th><th>프로젝트</th><th>카테고리</th><th>대기 상태</th><th>시연</th></tr></thead><tbody>
+        {(data.executionQueue || []).map(item => <tr key={item.id}><td>#{item.inquiryId}</td><td>{item.project}</td>
+          <td>{(data.categories || []).find(category => category.id === item.categoryId)?.name || '미분류'}</td><td>{item.status}</td>
+          <td><button onClick={() => setData(current => ({ ...current, executionQueue: current.executionQueue.map(row => row.id === item.id
+            ? { ...row, status: row.status === 'QUEUED' ? 'RUNNING' : row.status === 'RUNNING' ? 'COMPLETED' : 'QUEUED' } : row) }))}>
+            {item.status === 'QUEUED' ? 'Mock 시작' : item.status === 'RUNNING' ? 'Mock 완료' : '다시 대기'}</button></td></tr>)}</tbody></table></div></section>}
     {['runs', 'usage', 'tokens'].includes(feature) && <section className="prototype-section"><h2>{title}</h2>
       {Object.entries(data.chats || {}).length ? <table><thead><tr><th>대화방</th><th>문의</th><th>Agent</th><th>실행 상태</th><th>메시지</th><th>열기</th></tr></thead><tbody>
         {Object.entries(data.chats).map(([id, chat]) => <tr key={id}><td>{chat.title || id}</td><td>{id.startsWith('general') ? '-' : id}</td><td>{chat.agent || 'CODEX'}</td>

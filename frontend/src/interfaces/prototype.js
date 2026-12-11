@@ -1,18 +1,25 @@
+import { defaultConditions, defaultPrompts, initialReports, initialResults } from './prototypeWorkflow.js'
+
 /** 로그인이나 백엔드 연결 없이 살펴볼 수 있는 화면 샘플이다. */
 export const prototypeInquiries = [
-  { id: '1001', customer: 'OO전자', project: '인사 포털', assignee: '김담당', aiStatus: 'IDLE', title: '급여 명세서 조회가 지연됩니다',
+  { id: '1001', customer: 'OO전자', project: '인사 포털', categoryId: 'cat-3', assignee: '김담당', aiStatus: 'IDLE', title: '급여 명세서 조회가 지연됩니다',
     inquiryStatus: 'RECEIVED', sourceType: 'PHONE', receivedAt: '2026-12-10 09:20',
     statusChangedAt: '2026-12-10 09:20', content: '급여 명세서 조회 화면에서 로딩이 오래 걸립니다. 재현 조건을 확인해 주세요.',
     history: [{ previousStatus: null, inquiryStatus: 'RECEIVED', changedBy: 'sample.user', changedAt: '2026-12-10 09:20' }] },
-  { id: '1002', customer: '새봄서비스', project: '근태 관리', assignee: '이관리', aiStatus: 'IDLE', title: '근태 승인 알림이 도착하지 않습니다',
+  { id: '1002', customer: '새봄서비스', project: '근태 관리', categoryId: 'cat-4', assignee: '이관리', aiStatus: 'IDLE', title: '근태 승인 알림이 도착하지 않습니다',
     inquiryStatus: 'ANALYZING', sourceType: 'EMAIL', receivedAt: '2026-12-09 14:05',
     statusChangedAt: '2026-12-10 10:15', content: '팀장의 근태 승인 요청 알림이 발송되지 않는 사례가 있습니다.',
-    history: [{ previousStatus: 'RECEIVED', inquiryStatus: 'ANALYZING', changedBy: 'sample.manager', changedAt: '2026-12-10 10:15' },
+    history: [{ previousStatus: 'RECEIVED', inquiryStatus: 'ANALYZING', changedBy: 'sample.manager', changedAt: '2026-12-10 10:15', action: 'AI 분석' },
       { previousStatus: null, inquiryStatus: 'RECEIVED', changedBy: 'sample.user', changedAt: '2026-12-09 14:05' }] },
-  { id: '1003', customer: 'OO전자', project: '인사 포털', assignee: '김담당', aiStatus: 'COMPLETED', title: '증명서 발급 방법 안내',
+  { id: '1003', customer: 'OO전자', project: '인사 포털', categoryId: 'cat-8', assignee: '김담당', aiStatus: 'COMPLETED', title: '증명서 발급 방법 안내',
     inquiryStatus: 'COMPLETED', sourceType: 'ETC', receivedAt: '2026-12-08 11:40',
     statusChangedAt: '2026-12-08 12:05', content: '재직 증명서 발급 위치를 안내했습니다.',
-    history: [{ previousStatus: 'RECEIVED', inquiryStatus: 'COMPLETED', changedBy: 'sample.user', changedAt: '2026-12-08 12:05' },
+    history: [{ previousStatus: 'RESOLVED', inquiryStatus: 'COMPLETED', changedBy: 'sample.user', changedAt: '2026-12-08 12:05', action: '답변 완료' },
+      { previousStatus: 'RESOLVING', inquiryStatus: 'RESOLVED', changedBy: 'sample.manager', changedAt: '2026-12-08 12:02', action: '재실행 완료' },
+      { previousStatus: 'ON_HOLD', inquiryStatus: 'RESOLVING', changedBy: 'sample.manager', changedAt: '2026-12-08 11:58', action: '재실행' },
+      { previousStatus: 'RESOLVING', inquiryStatus: 'ON_HOLD', changedBy: 'sample.manager', changedAt: '2026-12-08 11:55', action: '실행 실패' },
+      { previousStatus: 'ANALYZED', inquiryStatus: 'RESOLVING', changedBy: 'sample.manager', changedAt: '2026-12-08 11:52', action: '문제 해결 실행' },
+      { previousStatus: 'RECEIVED', inquiryStatus: 'ANALYZED', changedBy: 'sample.manager', changedAt: '2026-12-08 11:48', action: '최초 분석' },
       { previousStatus: null, inquiryStatus: 'RECEIVED', changedBy: 'sample.user', changedAt: '2026-12-08 11:40' }] }
 ]
 
@@ -36,8 +43,26 @@ export const prototypeCatalog = {
 
 export const prototypeInitialState = {
   inquiries: prototypeInquiries,
+  reports: initialReports,
+  results: initialResults,
+  globalConditions: defaultConditions,
+  inquiryConditions: Object.fromEntries(prototypeInquiries.map(item => [item.id, { ...defaultConditions, instructions: '' }])),
+  selectedTasks: {},
+  prompts: defaultPrompts,
+  instructionDocs: { COMPANY_GLOBAL: { text: '# 회사 공통 지침\n회사 보안 정책과 실행 권한을 준수합니다.', enabledYn: true, updatedAt: '2026-12-10' },
+    PERSONAL_GLOBAL: { text: '# 개인 지침\n분석 결과의 근거를 먼저 확인합니다.', enabledYn: true, updatedAt: '2026-12-10' } },
+  projectInstructions: [
+    { id: 'pi-1', ownerType: 'COMPANY', scopeType: 'PROJECT', name: 'HR 프로젝트 지침', text: '# HR 프로젝트\n소스 변경 전 영향 범위를 확인합니다.', projectIds: ['301'], enabledYn: true, updatedAt: '2026-12-10' },
+    { id: 'pi-2', ownerType: 'PERSONAL', scopeType: 'PROJECT', owner: '이관리', name: '근태 분석 지침', text: '# 근태 프로젝트\n재현 조건을 기록합니다.', projectIds: ['302'], enabledYn: true, updatedAt: '2026-12-10' }
+  ],
+  categories: ['인사', '조직', '급여', '근태', '복리후생', '전자결재', '시스템 관리', '기타/미분류']
+    .map((name, index) => ({ id: `cat-${index + 1}`, name, enabledYn: true, order: index + 1 })),
   catalog: prototypeCatalog,
   chats: {},
+  executionQueue: [
+    { id: 'q-1001', inquiryId: '1001', project: '인사 포털', categoryId: 'cat-3', status: 'QUEUED' },
+    { id: 'q-1002', inquiryId: '1002', project: '근태 관리', categoryId: 'cat-4', status: 'QUEUED' }
+  ],
   accounts: [
     { id: 'a1', name: '회사 공통 Codex', agent: 'CODEX', scope: 'COMPANY', owner: '회사', auth: '인증됨 (예시)', enabledYn: true, runs: 0, lastUsed: '2026-12-09 14:10' },
     { id: 'a2', name: '개인 Claude Code', agent: 'CLAUDE_CODE', scope: 'PERSONAL', owner: '이관리', auth: '미인증', enabledYn: true, runs: 0, lastUsed: '-' }

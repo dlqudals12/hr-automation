@@ -24,9 +24,9 @@ export default function CatalogForm({ type, item, onClose, onSaved }) {
       <label key={field.name}>{field.label}{field.options ?
         <select name={field.name} defaultValue={item?.[field.name] || field.options[0]}>
           {field.options.map(option => <option key={option}>{option}</option>)}</select> :
+        field.type === 'checkbox' ? <input name={field.name} type="checkbox" defaultChecked={Boolean(item?.[field.name])} /> :
         <input name={field.name} type={field.type || 'text'} required={field.required}
           defaultValue={item?.[field.name] || ''} />}</label>)}
-    {item && <label className="checkbox"><input name="enabledYn" type="checkbox" defaultChecked={item.enabledYn} />사용</label>}
     {error && <p className="error" role="alert">{error}</p>}
     <div className="modal-actions"><button type="button" onClick={onClose}>취소</button>
       <button className="primary" type="submit">저장</button></div>

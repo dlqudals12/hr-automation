@@ -9,17 +9,17 @@ export default function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const current = Object.entries(navigation).find(([, links]) => links.some(link =>
-    location.pathname.startsWith(link.path)))?.[0] || 'HR 운영'
+    location.pathname.startsWith(link.path)))?.[0] || '사용자 관리'
   const [section, setSection] = useState(current)
   const [preference, setPreference] = useState({ theme: 'LIGHT', agentType: null, model: null, reasoningEffort: null })
-  const sections = user?.role === 'ADMIN' ? navigation : { 'HR 운영': navigation['HR 운영'], 'AI 관리': navigation['AI 관리'] }
+  const sections = navigation
 
   useEffect(() => { setSection(current) }, [current])
   useEffect(() => { settings(token).then(setPreference).catch(() => {}) }, [token])
 
   async function toggleTheme() {
     const next = { ...preference, theme: preference.theme === 'DARK' ? 'LIGHT' : 'DARK' }
-    try { setPreference(await saveSettings(token, next)) }
+    try { await saveSettings(token, next); setPreference(await settings(token)) }
     catch { setPreference(next) }
   }
 
@@ -29,7 +29,7 @@ export default function AppShell() {
         onClick={() => { setSection(name); navigate(navigation[name][0].path) }}>{name}</button>)}</nav>
       <div className="header-actions"><button onClick={toggleTheme} title="테마 변경">{preference.theme === 'DARK' ? '☀' : '☾'}</button>
         <span>{user?.userName}</span><button onClick={() => { logout(); navigate('/login') }}>로그아웃</button></div></header>
-    <aside><div className="side-title">{section}</div>{(sections[section] || sections['HR 운영']).map(link =>
+    <aside><div className="side-title">{section}</div>{(sections[section] || sections['사용자 관리']).map(link =>
       <NavLink key={link.path} to={link.path} className={({ isActive }) => isActive ? 'selected' : ''}>{link.label}</NavLink>)}</aside>
     <main className="content"><Outlet /></main>
   </div>

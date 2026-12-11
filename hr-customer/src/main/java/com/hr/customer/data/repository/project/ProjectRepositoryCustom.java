@@ -1,13 +1,12 @@
 package com.hr.customer.data.repository.project;
 
-import com.hr.core.data.model.entity.customer.Project;
-
+import com.hr.core.data.model.entity.project.Project;
 import java.util.List;
-import java.util.Set;
 
 /**
- * 권한으로 허용된 고객사 ID 목록에 속한 프로젝트만 검색하는 계약이다.
+ * 프로젝트 관리의 동적 검색 조건을 정의한다.
  */
 public interface ProjectRepositoryCustom {
-    List<Project> searchByCustomerIds(Set<Long> customerIds);
+
+    List<Project> search(Long customerId, String projectName, String projectCode, Long groupId, Long userId, Boolean useYn);
 }

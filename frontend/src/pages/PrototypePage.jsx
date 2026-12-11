@@ -1,5 +1,5 @@
 import React from 'react'
-import { useLocation } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { PrototypeProvider } from '../state/PrototypeContext.jsx'
 import PrototypeShell from '../layout/PrototypeShell.jsx'
 import PrototypeDashboard from './prototype/PrototypeDashboard.jsx'
@@ -10,6 +10,8 @@ import PrototypeCatalog from './prototype/PrototypeCatalog.jsx'
 import PrototypeAiAdmin from './prototype/PrototypeAiAdmin.jsx'
 import PrototypeOperations from './prototype/PrototypeOperations.jsx'
 import PrototypeSystem from './prototype/PrototypeSystem.jsx'
+import PrototypeInstructions from './prototype/PrototypeInstructions.jsx'
+import PrototypePrompts from './prototype/PrototypePrompts.jsx'
 
 function PrototypeContent() {
   const { pathname } = useLocation()
@@ -17,6 +19,7 @@ function PrototypeContent() {
 
   if (first === 'chat') return <PrototypeChat key={second || 'general'} roomId={second || 'general'} />
   if (first === 'login') return <PrototypeSystem category="login" />
+  if (first === 'integrations') return <Navigate to="/prototype/manage/projects" replace />
 
   let page = <PrototypeDashboard />
   if (first === 'inquiries') {
@@ -27,8 +30,9 @@ function PrototypeContent() {
   else if (first === 'manage' && second !== 'managers') page = <PrototypeCatalog type={second || 'customers'} id={third} manage />
   else if (first === 'manage') page = <PrototypeSystem category="manage" feature={second} />
   else if (first === 'chats' || first === 'executions') page = <PrototypeOperations feature={first} />
+  else if (first === 'ai' && second === 'instructions') page = <PrototypeInstructions scope={third || 'company'} />
+  else if (first === 'ai' && second === 'prompts') page = <PrototypePrompts />
   else if (first === 'ai') page = <PrototypeAiAdmin feature={second || 'agents'} sub={third} />
-  else if (first === 'integrations') page = <PrototypeSystem category="integrations" feature={second} />
   else if (first === 'system') page = <PrototypeSystem category="system" feature={second} />
   else if (first === 'preferences') page = <PrototypeSystem category="preferences" />
 

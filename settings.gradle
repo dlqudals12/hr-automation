@@ -1,2 +1,2 @@
 rootProject.name = 'hr-automation-platform'
-include 'hr-automation', 'hr-core', 'hr-member', 'hr-customer', 'hr-inquiry', 'hr-file', 'hr-ai'
+include 'hr-automation', 'hr-core', 'hr-auth', 'hr-customer', 'hr-inquiry', 'hr-file', 'hr-ai'

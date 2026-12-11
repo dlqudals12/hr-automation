@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
 import { mockAiSteps } from '../../api/prototype.js'
+import { mockAnalysis, mockResolution } from '../../api/prototypeAiWorkflow.js'
 import { PrototypeStatus } from '../../components/PrototypeUi.jsx'
 import PrototypeMarkdown from '../../components/PrototypeMarkdown.jsx'
 import Icon from '../../components/Icon.jsx'
 
 const aiStatuses = ['IDLE', 'RUNNING', 'WAITING_INPUT', 'STOPPING', 'COMPLETED', 'FAILED', 'CANCELLED']
-const initialChat = { title: '독립 대화방', status: 'IDLE', messages: [], agent: 'CODEX', model: '기본 모델', reasoning: 'MEDIUM',
+const initialChat = { title: '독립 작업 세션', status: 'IDLE', messages: [], agent: 'CODEX', model: '기본 모델', reasoning: 'MEDIUM',
   account: '회사 공통 Codex', environment: 'DEV', references: [], attachments: [] }
 const pause = ms => new Promise(resolve => window.setTimeout(resolve, ms))
 
@@ -16,7 +17,7 @@ export default function PrototypeChat({ roomId }) {
   const { data, setData } = usePrototype()
   const inquiry = (data.inquiries || []).find(item => item.id === roomId)
   const saved = data.chats?.[roomId]
-  const chat = { ...initialChat, ...(saved || {}), title: saved?.title || inquiry?.title || '독립 대화방' }
+  const chat = { ...initialChat, ...(saved || {}), title: saved?.title || inquiry?.title || '독립 작업 세션' }
   const [draft, setDraft] = useState('')
   const [leftOpen, setLeftOpen] = useState(true)
   const [rightOpen, setRightOpen] = useState(true)
@@ -36,9 +37,15 @@ export default function PrototypeChat({ roomId }) {
   useEffect(() => {
     if (chat.pendingIntent === 'resolution' && !runningRef.current) {
       setData(current => ({ ...current, chats: { ...current.chats, [roomId]: { ...current.chats[roomId], pendingIntent: null } } }))
-      run('선택한 작업 계획에 따라 문제 해결을 시작해 주세요. (Mock 실행)')
+      run('최신 분석 보고서와 선택된 작업, 처리 조건, 추가 작업 지시에 따라 문제 해결을 진행해 주세요. (Mock 실행)', 'resolution')
     }
   }, [roomId, chat.pendingIntent])
+  useEffect(() => {
+    if (!inquiry || !new URLSearchParams(window.location.search).has('intent') || runningRef.current) return
+    if (new URLSearchParams(window.location.search).get('intent') === 'analysis' && !(data.reports?.[roomId] || []).length) {
+      run(`${inquiry.title} 원인을 분석해 주세요. (Mock 분석)`, 'analysis')
+    }
+  }, [roomId])
 
   function updateChat(change) {
     setData(current => ({ ...current, chats: { ...current.chats, [roomId]: {
@@ -54,7 +61,7 @@ export default function PrototypeChat({ roomId }) {
     })
   }
 
-  async function run(message) {
+  async function run(message, mode = 'chat') {
     if (!message.trim() || runningRef.current || ['RUNNING', 'STOPPING'].includes(chat.status)) return
     runningRef.current = true
     stopRef.current = false
@@ -62,7 +69,7 @@ export default function PrototypeChat({ roomId }) {
     updateChat({ status: 'RUNNING', title: inquiry?.title || chat.title })
     setDraft('')
     setFileNames([])
-    const steps = mockAiSteps(message, inquiry)
+    const steps = mockAiSteps(message, inquiry, mode)
     for (const step of steps) {
       await pause(650)
       if (stopRef.current) { runningRef.current = false; return }
@@ -74,7 +81,34 @@ export default function PrototypeChat({ roomId }) {
     } else if (message.includes('입력 필요')) {
       appendMessage({ role: 'assistant', kind: 'text', text: '추가 확인이 필요합니다. 조건을 알려주세요.' })
       updateChat({ status: 'WAITING_INPUT' })
-    } else updateChat({ status: 'COMPLETED' })
+    } else {
+      if (inquiry && ['analysis', 'reanalysis', 'resolution', 'custom'].includes(mode)) {
+        setData(current => {
+          const currentReports = current.reports?.[roomId] || []
+          const latest = currentReports[currentReports.length - 1]
+          const currentInquiry = current.inquiries.find(item => item.id === roomId)
+          const report = ['analysis', 'reanalysis'].includes(mode)
+            ? mockAnalysis(currentInquiry, latest, current.chats?.[roomId]?.messages || []) : null
+          const result = mode === 'resolution'
+            ? mockResolution(latest, current.chats?.[roomId]?.selectedTaskIds || [],
+              current.chats?.[roomId]?.conditions || {}, current.chats?.[roomId]?.instructions || '')
+            : mode === 'custom' ? { status: 'COMPLETED', summary: '담당자의 직접 지시를 Mock 처리했습니다. 실제 변경은 없습니다.',
+              performed: [{ taskId: null, description: message, status: 'COMPLETED' }], files: [], dbObjects: [],
+              dataChanges: [], testData: [], verification: 'Mock 결과 확인', unresolved: '없음' } : null
+          const inquiryStatus = mode === 'resolution' || mode === 'custom' ? 'RESOLVED'
+            : report?.status === 'NEED_MORE_INFORMATION' ? currentInquiry.inquiryStatus : 'ANALYZED'
+          const changedAt = new Date().toLocaleString('sv-SE').slice(0, 16)
+          return { ...current,
+            reports: report ? { ...current.reports, [roomId]: [...currentReports, report] } : current.reports,
+            results: result ? { ...current.results, [roomId]: result } : current.results,
+            inquiries: current.inquiries.map(item => item.id === roomId ? { ...item,
+              inquiryStatus, statusChangedAt: changedAt,
+              history: [{ previousStatus: item.inquiryStatus, inquiryStatus, changedBy: '이관리', changedAt,
+                action: mode === 'analysis' ? '최초 분석' : mode === 'reanalysis' ? '문제점 재분석' : mode === 'custom' ? '직접 작업 지시' : '문제 해결 실행' }, ...(item.history || [])] } : item) }
+        })
+      }
+      updateChat({ status: 'COMPLETED' })
+    }
     runningRef.current = false
   }
 
@@ -98,16 +132,26 @@ export default function PrototypeChat({ roomId }) {
 
   return <div className={`prototype-chat${data.preferences?.theme === 'DARK' ? ' dark' : ''}${leftOpen ? '' : ' left-closed'}${rightOpen ? '' : ' right-closed'}`}>
     <header className="prototype-chat-header"><div className="prototype-chat-header-start"><button className="icon-button" onClick={() => setLeftOpen(value => !value)} aria-label="대화방 목록 접기"><Icon name="menu" /></button>
-      <strong>HR AI 작업 공간</strong><span className="prototype-demo-label">MOCK</span></div>
+      <strong>AI 작업 세션</strong><span className="prototype-demo-label">MOCK</span></div>
       <div className="prototype-chat-header-end">{inquiry && <Link to={`/prototype/inquiries/all/${roomId}`} target="_blank">문의 #{roomId} ↗</Link>}
-        <PrototypeStatus value={chat.status} type="ai" /><button onClick={() => setShowSettings(value => !value)}>실행 설정</button>
+        <PrototypeStatus value={chat.status} type="ai" />{inquiry && <><button disabled={runningRef.current || !data.reports?.[roomId]?.length}
+          onClick={() => run('현재까지의 대화와 기존 보고서를 바탕으로 문제점을 재분석해 주세요. 실제 수정은 하지 마세요.', 'reanalysis')}>문제점 재분석</button>
+          <button disabled={runningRef.current || !data.reports?.[roomId]?.length || inquiry.inquiryStatus === 'COMPLETED'}
+            onClick={() => { const reports = data.reports?.[roomId] || []; const latest = reports[reports.length - 1]
+              const selected = data.selectedTasks?.[roomId]?.version === latest.version
+                ? data.selectedTasks[roomId].ids : latest.tasks.map(item => item.taskId)
+              if (!selected.length) { navigate(`/prototype/inquiries/all/${roomId}`); return }
+              updateChat({ selectedTaskIds: selected, conditions: { ...data.globalConditions, ...data.inquiryConditions?.[roomId] },
+                instructions: data.inquiryConditions?.[roomId]?.instructions || '' })
+              run('최신 분석 결과와 저장된 처리 조건, 선택 작업을 기준으로 문제 해결을 진행해 주세요. (Mock 실행)', 'resolution') }}>문제 해결 실행</button></>}
+        <button onClick={() => setShowSettings(value => !value)}>실행 설정</button>
         <button className="icon-button" onClick={() => setRightOpen(value => !value)} aria-label="컨텍스트 패널 접기"><Icon name="sliders" /></button></div></header>
-    <aside className="prototype-chat-left"><div className="prototype-section-head"><h2>대화방</h2><button onClick={newRoom} title="독립 대화방 추가"><Icon name="plus" /></button></div>
-      <button className={roomId.startsWith('general') ? 'active' : ''} onClick={newRoom}>+ 새 대화방</button>
+    <aside className="prototype-chat-left"><div className="prototype-section-head"><h2>작업 세션</h2><button onClick={newRoom} title="독립 작업 세션 추가"><Icon name="plus" /></button></div>
+      <button className={roomId.startsWith('general') ? 'active' : ''} onClick={newRoom}>+ 새 작업 세션</button>
       {(data.inquiries || []).map(item => <button key={item.id} className={roomId === item.id ? 'active' : ''} onClick={() => openRoom(item.id)}>
         <small>문의 #{item.id} · {data.chats?.[item.id]?.status || 'IDLE'}</small><span>{item.title}</span></button>)}
       {conversations.filter(([id]) => id.startsWith('general')).map(([id, item]) => <button key={id} className={roomId === id ? 'active' : ''} onClick={() => openRoom(id)}>
-        <small>독립 대화방 · {item.status}</small><span>{item.title}</span></button>)}
+        <small>독립 작업 세션 · {item.status}</small><span>{item.title}</span></button>)}
       <div className="prototype-chat-history"><h3>작업 이력</h3>{(chat.messages || []).filter(item => item.kind === 'tool').slice(-4).map(item =>
         <p key={item.id}>{item.at} · {item.text}</p>)}</div></aside>
     <main className="prototype-chat-center"><div className="prototype-chat-meta"><h1>{chat.title}</h1>
@@ -119,8 +163,8 @@ export default function PrototypeChat({ roomId }) {
           <option key={account.id}>{account.name}</option>)}</select></label>
         <label>환경<select value={chat.environment} onChange={event => updateChat({ environment: event.target.value })}><option>DEV</option><option>PROD</option></select></label></div>}
       <div className="prototype-chat-stream">{!chat.messages?.length && <div className="prototype-chat-welcome"><Icon name="terminal" size={28} /><h2>작업 대화를 시작하세요</h2>
-        <p>문의 분석과 작업 계획을 Mock 실행으로 확인할 수 있습니다. 실제 터미널 명령이나 AI 계정은 실행되지 않습니다.</p>
-        <button onClick={() => run(inquiry ? `${inquiry.title} 원인을 분석해 주세요` : '작업 범위를 정리해 주세요')}>예시 분석 실행</button></div>}
+        <p>최초 분석과 추가 대화, 재분석, 해결 실행을 Mock 흐름으로 확인할 수 있습니다. 실제 터미널과 AI 계정은 실행되지 않습니다.</p>
+        <button onClick={() => run(inquiry ? `${inquiry.title} 원인을 분석해 주세요` : '작업 범위를 정리해 주세요', inquiry ? 'analysis' : 'chat')}>예시 분석 실행</button></div>}
         {(chat.messages || []).map(message => <article className={`prototype-chat-message role-${message.role}`} key={message.id}>
           <div className="prototype-message-head"><strong>{message.role === 'user' ? '이관리' : message.role === 'system' ? '시스템' : chat.agent}</strong><time>{message.at}</time></div>
           {message.kind === 'tool' ? <details className="prototype-tool-call"><summary><Icon name="terminal" /> {message.text} <span>완료 · Mock</span></summary>
@@ -143,6 +187,7 @@ export default function PrototypeChat({ roomId }) {
           }} />
         <div><label className="prototype-file-button">파일 첨부<input type="file" multiple hidden onChange={attach} /></label>
           <span>Ctrl+Enter 전송 · 현재 {aiStatuses.includes(chat.status) ? chat.status : 'IDLE'}</span>
+          {inquiry && <button type="button" disabled={!draft.trim() || runningRef.current} onClick={() => run(draft, 'custom')}>직접 작업 지시 · Mock</button>}
           <button type="submit" className={chat.status === 'RUNNING' ? 'danger' : 'primary'} disabled={chat.status === 'STOPPING' || (chat.status !== 'RUNNING' && !draft.trim())}>
             {chat.status === 'RUNNING' ? '중지' : chat.status === 'STOPPING' ? '중지 중' : 'Mock 전송'}</button></div></form></main>
     <aside className="prototype-chat-right"><div className="prototype-section-head"><h2>컨텍스트</h2><button className="icon-button" onClick={() => setRightOpen(false)}>×</button></div>
@@ -153,7 +198,7 @@ export default function PrototypeChat({ roomId }) {
       <section><h3>연결된 MCP 도구</h3><p>Git · DB · 로그 (화면 예시)</p></section>
       <section><h3>첨부파일</h3><p>{inquiry?.attachments?.map(file => file.name).join(', ') || '없음'}</p></section>
       <section><h3>적용 지침</h3><p>회사 공통 AGENTS.md · 개인 지침</p></section>
-      <section><h3>작업 계획</h3><p>{chat.selectedTasks?.length || 0}건 선택</p></section>
+      <section><h3>선택한 예상 작업</h3><p>{chat.selectedTaskIds?.length || 0}건 선택</p></section>
       <section><h3>변경된 파일</h3><p>Mock 실행에서는 실제 파일 변경 없음</p></section></aside>
   </div>
 }

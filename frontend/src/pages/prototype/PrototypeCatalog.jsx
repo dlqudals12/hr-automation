@@ -4,8 +4,8 @@ import { usePrototype } from '../../state/PrototypeContext.jsx'
 import { PrototypeTitle, PrototypeModal, PrototypeEmpty, PrototypeStatus } from '../../components/PrototypeUi.jsx'
 import Icon from '../../components/Icon.jsx'
 
-const names = { customers: '고객사', projects: '프로젝트', users: '회원', teams: '팀', groups: '고객사 그룹', files: '파일' }
-const projectTabs = ['기본 정보', 'Git 관리', '환경 설정', 'DB 설정', '서버 설정', '배포 설정', '프로젝트 지침', '관련 문의']
+const names = { customers: '고객사', projects: '프로젝트', users: '사용자', teams: '팀', groups: '그룹', files: '파일' }
+const projectTabs = ['기본 정보', 'Git 관리', 'ITSM 관리', '환경 설정', 'DB 설정', '서버 설정', '배포 설정', '프로젝트 지침', '관련 문의']
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ')
 
 export default function PrototypeCatalog({ type, id, manage = false }) {
@@ -77,6 +77,16 @@ export default function PrototypeCatalog({ type, id, manage = false }) {
           <div className="prototype-inline-actions"><button onClick={() => mockAction('Git 동기화', { gitStatus: 'READY', lastSynced: now() })}>Mock Git 동기화</button>
             <button onClick={() => mockAction('초기화 재시도', { gitStatus: 'READY' })}>초기화 재시도</button></div>
           <p className="prototype-muted">브랜치: main · develop · release (예시)</p></> :
+        type === 'projects' && tab === 'ITSM 관리' ? <><h2>프로젝트 ITSM 설정</h2>
+          <div className="prototype-info-note">프로젝트 식별 정보만 Mock으로 저장합니다. 실제 ITSM 연결이나 인증정보 저장은 수행하지 않습니다.</div>
+          <form key={selected.id} onSubmit={event => {
+            event.preventDefault()
+            const fields = new FormData(event.currentTarget)
+            updateSelected({ itsmProjectKey: String(fields.get('itsmProjectKey') || ''), itsmSyncYn: fields.has('itsmSyncYn') })
+            setNotice(`ITSM 설정 · Mock 저장 완료 (${now()})`)
+          }}><div className="prototype-form-grid"><label>ITSM 프로젝트 식별값<input name="itsmProjectKey" defaultValue={selected.itsmProjectKey || ''} placeholder="예: HR-SERVICE" /></label>
+            <label className="prototype-check"><input name="itsmSyncYn" type="checkbox" defaultChecked={Boolean(selected.itsmSyncYn)} />사용</label></div>
+            <div className="prototype-inline-actions"><button className="primary" type="submit">설정 저장</button></div></form></> :
         type === 'projects' && tab === '관련 문의' ? <><h2>관련 문의</h2><table><thead><tr><th>번호</th><th>제목</th><th>상태</th></tr></thead><tbody>
           {(data.inquiries || []).filter(item => item.project === selected.name).map(item => <tr key={item.id}><td>{item.id}</td>
             <td><Link to={`/prototype/inquiries/all/${item.id}`}>{item.title}</Link></td><td><PrototypeStatus value={item.inquiryStatus} /></td></tr>)}</tbody></table></> :
@@ -90,7 +100,7 @@ export default function PrototypeCatalog({ type, id, manage = false }) {
           {['DEV', 'PROD'].map(name => <tr key={name}><td>{name}</td><td>사용</td><td>{name === 'DEV' ? '개발 및 검증' : '운영'}</td></tr>)}</tbody></table>
           <button onClick={() => mockAction('환경 추가')}>+ 환경 추가</button></> :
         type === 'projects' && tab === '프로젝트 지침' ? <><h2>프로젝트 AGENTS.md</h2><p className="prototype-muted">지침 관리 화면에서 편집합니다.</p>
-          <Link to="/prototype/ai/instructions/project">프로젝트 지침 관리로 이동 →</Link></> :
+          <Link to="/prototype/ai/instructions/company-project">공통 프로젝트 지침 관리로 이동 →</Link></> :
         <><h2>기본 정보</h2><dl>{Object.entries(selected).filter(([key]) => key !== 'password').map(([key, value]) => <React.Fragment key={key}>
           <dt>{({ id: 'ID', name: '이름', code: '고객사 코드', externalId: '외부 시스템 ID', group: '담당 그룹', manager: '주 담당자',
             gitStatus: 'Git 초기화 상태', gitUrl: 'Git Repository URL', branch: '기본 브랜치', enabledYn: '활성화' })[key] || key}</dt>
@@ -99,9 +109,8 @@ export default function PrototypeCatalog({ type, id, manage = false }) {
           <p key={item.id}><Link to={`/prototype/catalog/projects/${item.id}`}>{item.name}</Link></p>)}</div>
           <div><h3>최근 문의</h3>{(data.inquiries || []).filter(item => item.customer === selected.name).map(item =>
             <p key={item.id}><Link to={`/prototype/inquiries/all/${item.id}`}>#{item.id} {item.title}</Link></p>)}</div></div>}
-        {type === 'groups' && <div className="prototype-two-col"><div><h3>소속 회원</h3><p>{selected.members || '배정 없음'}</p>
-          <button onClick={() => setModal('members')}>회원 추가·제거</button></div><div><h3>배정 고객사</h3><p>{selected.customers || '배정 없음'}</p>
-          <button onClick={() => setModal('customers')}>고객사 추가·제거</button></div></div>}
+        {type === 'groups' && <div className="prototype-two-col"><div><h3>소속 사용자</h3><p>{selected.members || '배정 없음'}</p>
+          <button onClick={() => setModal('members')}>사용자 추가·제거</button></div></div>}
       </section>}
     {modal === 'edit' && <PrototypeModal title={`${label} ${editing ? '수정' : '등록'}`} onClose={() => setModal('')} wide
       footer={<><button onClick={() => setModal('')}>취소</button><button className="primary" type="submit" form="prototype-catalog-form">저장</button></>}>
@@ -124,7 +133,7 @@ export default function PrototypeCatalog({ type, id, manage = false }) {
           if (file) { event.currentTarget.form.elements.name.value = file.name; event.currentTarget.form.elements.description.value = `${(file.size / 1024).toFixed(1)} KB · 화면 예시` }
         }} /></label>}
         <label className="span-two">설명<textarea name="description" rows="3" defaultValue={editing?.description || ''} /></label></form></PrototypeModal>}
-    {['members', 'customers'].includes(modal) && <PrototypeModal title={modal === 'members' ? '소속 회원 배정' : '고객사 배정'} onClose={() => setModal('')}
+    {modal === 'members' && <PrototypeModal title="소속 사용자 배정" onClose={() => setModal('')}
       footer={<button className="primary" onClick={() => setModal('')}>완료</button>}>
       {(data.catalog[modal === 'members' ? 'users' : 'customers'] || []).map(item => <label className="prototype-check" key={item.id}>
         <input type="checkbox" checked={String(selected?.[modal] || '').split(', ').includes(item.name)} onChange={event => {
