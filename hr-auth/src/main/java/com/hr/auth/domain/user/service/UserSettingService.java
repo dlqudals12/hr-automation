@@ -1,8 +1,9 @@
 package com.hr.auth.domain.user.service;
 
 import com.hr.core.data.model.entity.user.UserSetting;
+import com.hr.core.data.model.entity.user.User;
 import com.hr.core.global.contract.ActorDirectory;
-import com.hr.auth.data.repository.user.UserSettingRepository;
+import com.hr.core.data.repository.user.UserSettingRepository;
 import com.hr.auth.domain.user.dto.request.SettingRequest;
 import com.hr.auth.domain.user.dto.response.SettingResponse;
 import lombok.RequiredArgsConstructor;
@@ -20,29 +21,31 @@ public class UserSettingService {
     private final ActorDirectory actorDirectory;
 
     /**
-     * 토큰의 로그인 ID로만 개인 설정을 조회한다.
+     * 사용자 설정 조회
      */
     @Transactional(readOnly = true)
     public SettingResponse setting(String loginId) {
         // 요청 본문 대신 인증된 로그인 ID로 설정 소유자를 결정한다.
-        Long userId = actorDirectory.userId(loginId);
+        User user = actorDirectory.user(loginId);
+        Long userId = user.getId();
 
         // 저장된 설정이 없으면 초기 화면 테마를 전달한다.
-        return userSettingRepository.findByUserId(userId).map(SettingResponse::from)
-                .orElse(new SettingResponse("LIGHT", null, null, null));
+        return userSettingRepository.findByUser_Id(userId).map(SettingResponse::from)
+                .orElse(SettingResponse.builder().theme("LIGHT").build());
     }
 
     /**
-     * 사용자 입력 PK 대신 토큰의 로그인 ID로 저장 대상을 결정한다.
+     * 사용자 설정 수정
      */
     @Transactional
     public void update(SettingRequest request, String loginId) {
         // 다른 사용자의 설정을 수정할 수 없도록 인증된 사용자를 기준으로 조회한다.
-        Long userId = actorDirectory.userId(loginId);
+        User user = actorDirectory.user(loginId);
+        Long userId = user.getId();
 
         // 첫 저장이면 현재 사용자의 설정 행을 생성한다.
-        UserSetting setting = userSettingRepository.findByUserId(userId)
-                .orElseGet(() -> UserSetting.builder().userId(userId).build());
+        UserSetting setting = userSettingRepository.findByUser_Id(userId)
+                .orElseGet(() -> UserSetting.builder().user(user).build());
 
         // 입력된 화면·AI 기본값을 Entity에 적용한다.
         setting.update(request.getTheme(), request.getAgentType(), request.getModel(), request.getReasoningEffort());

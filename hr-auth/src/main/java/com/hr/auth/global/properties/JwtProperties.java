@@ -13,5 +13,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class JwtProperties {
 
     private String secretBase64;
-    private long expirationMinutes;
+    private long accessMinutes = 60;
+    private long refreshMinutes = 10080;
 }

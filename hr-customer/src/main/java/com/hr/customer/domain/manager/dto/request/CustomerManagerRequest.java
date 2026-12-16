@@ -11,6 +11,10 @@ import lombok.Getter;
 @Schema(description = "고객사 담당자 요청")
 public class CustomerManagerRequest {
 
+    @NotNull
+    @Schema(description = "소속 고객사 ID")
+    private Long customerId;
+
     @Size(max = 100)
     @Schema(description = "외부 시스템에서 전달받는 담당자 식별 키")
     private String externalPid;

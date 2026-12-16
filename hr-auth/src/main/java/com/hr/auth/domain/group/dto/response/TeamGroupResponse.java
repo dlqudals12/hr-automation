@@ -22,16 +22,19 @@ public class TeamGroupResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
+    /**
+     * 팀 그룹 생성
+     */
     private TeamGroupResponse(TeamGroup teamGroup) {
         this.id = teamGroup.getId().toString();
-        this.teamId = teamGroup.getTeamId().toString();
+        this.teamId = teamGroup.getTeam().getId().toString();
         this.groupName = teamGroup.getGroupName();
         this.description = teamGroup.getDescription();
-        this.useYn = teamGroup.isUseYn();
+        this.useYn = teamGroup.getUseYn();
     }
 
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 팀 그룹 응답 변환
      */
     public static TeamGroupResponse from(TeamGroup teamGroup) {
         return new TeamGroupResponse(teamGroup);

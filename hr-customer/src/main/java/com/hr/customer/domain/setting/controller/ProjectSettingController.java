@@ -7,6 +7,8 @@ import com.hr.customer.domain.setting.dto.request.ProjectSettingUpdateRequest;
 import com.hr.customer.domain.setting.dto.request.ProjectSettingUseRequest;
 import com.hr.customer.domain.setting.dto.response.ProjectSettingResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,60 +29,60 @@ public class ProjectSettingController {
     private final ProjectSettingService projectSettingService;
 
     /**
-     * 검색 조건에 맞는 목록을 반환한다.
+     * 프로젝트 설정 목록 조회
      */
     @Operation(summary = "프로젝트별 설정값 관리 목록 검색")
-    @ApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = ProjectSettingResponse.class)))
     @Secured("ROLE_ADMIN")
-    @GetMapping("/projects/{projectId}/settings")
-    public SuccessResponse<List<ProjectSettingResponse>> projectSettings(@PathVariable Long projectId, @RequestParam(required = false) String environmentType, @RequestParam(required = false) String settingGroupCode, @RequestParam(required = false) Boolean useYn) {
+    @GetMapping("/project-settings")
+    public SuccessResponse<List<ProjectSettingResponse>> projectSettings(@RequestParam(name = "projectId") Long projectId, @RequestParam(name = "environmentType", required = false) String environmentType, @RequestParam(name = "settingGroupCode", required = false) String settingGroupCode, @RequestParam(name = "useYn", required = false) Boolean useYn) {
         return SuccessResponse.of(projectSettingService.projectSettings(projectId, environmentType, settingGroupCode, useYn));
     }
 
     /**
-     * 상세 정보를 반환한다.
+     * 프로젝트 설정 조회
      */
     @Operation(summary = "프로젝트별 설정값 관리 상세 조회")
-    @ApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = ProjectSettingResponse.class)))
     @Secured("ROLE_ADMIN")
-    @GetMapping("/projects/{projectId}/settings/{id}")
-    public SuccessResponse<ProjectSettingResponse> projectSetting(@PathVariable Long projectId, @PathVariable Long id) {
+    @GetMapping("/project-settings/detail")
+    public SuccessResponse<ProjectSettingResponse> projectSetting(@RequestParam(name = "projectId") Long projectId, @RequestParam(name = "id") Long id) {
         return SuccessResponse.of(projectSettingService.projectSetting(id, projectId));
     }
 
     /**
-     * 새 정보를 등록한다.
+     * 프로젝트 설정 등록
      */
     @Operation(summary = "프로젝트별 설정값 관리 등록")
     @ApiResponse(responseCode = "200", description = "등록 성공")
     @Secured("ROLE_ADMIN")
-    @PostMapping("/projects/{projectId}/settings")
-    public SuccessResponse<Void> register(@PathVariable Long projectId, @Valid @RequestBody ProjectSettingRequest request) {
-        projectSettingService.register(projectId, request);
+    @PostMapping("/project-settings")
+    public SuccessResponse<Void> register(@Valid @RequestBody ProjectSettingRequest request) {
+        projectSettingService.register(request.getProjectId(), request);
         return SuccessResponse.ok();
     }
 
     /**
-     * 기존 정보를 수정한다.
+     * 프로젝트 설정 수정
      */
     @Operation(summary = "프로젝트별 설정값 관리 수정")
     @ApiResponse(responseCode = "200", description = "수정 성공")
     @Secured("ROLE_ADMIN")
-    @PutMapping("/projects/{projectId}/settings/{id}")
-    public SuccessResponse<Void> update(@PathVariable Long projectId, @PathVariable Long id, @Valid @RequestBody ProjectSettingUpdateRequest request) {
-        projectSettingService.update(id, projectId, request);
+    @PutMapping("/project-settings")
+    public SuccessResponse<Void> update(@Valid @RequestBody ProjectSettingUpdateRequest request) {
+        projectSettingService.update(request.getId(), request.getProjectId(), request);
         return SuccessResponse.ok();
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 프로젝트 설정 사용 여부 변경
      */
     @Operation(summary = "프로젝트별 설정값 관리 사용 여부 변경")
     @ApiResponse(responseCode = "200", description = "변경 성공")
     @Secured("ROLE_ADMIN")
-    @PatchMapping("/projects/{projectId}/settings/{id}/use")
-    public SuccessResponse<Void> use(@PathVariable Long projectId, @PathVariable Long id, @Valid @RequestBody ProjectSettingUseRequest request) {
-        projectSettingService.use(id, projectId, request.getUseYn());
+    @PatchMapping("/project-settings/use")
+    public SuccessResponse<Void> use(@Valid @RequestBody ProjectSettingUseRequest request) {
+        projectSettingService.use(request.getId(), request.getProjectId(), request.getUseYn());
         return SuccessResponse.ok();
     }
 }

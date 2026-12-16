@@ -3,11 +3,13 @@ package com.hr.customer.domain.setting.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.hr.core.data.model.entity.project.SettingCode;
 import lombok.Getter;
+import lombok.Builder;
 
 /**
  * 프로젝트 설정 항목 정의 조회 결과다.
  */
 @Getter
+@Builder
 @Schema(description = "설정 항목 응답")
 public class SettingCodeResponse {
 
@@ -34,24 +36,22 @@ public class SettingCodeResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
-    private SettingCodeResponse(SettingCode settingCode) {
-        this.id = settingCode.getId().toString();
-        this.settingType = settingCode.getSettingType();
-        this.settingCode = settingCode.getSettingCode();
-        this.settingName = settingCode.getSettingName();
-        this.valueType = settingCode.getValueType();
-        this.defaultValue = settingCode.getDefaultValue();
-        this.requiredYn = settingCode.isRequiredYn();
-        this.encryptYn = settingCode.isEncryptYn();
-        this.description = settingCode.getDescription();
-        this.sortOrder = settingCode.getSortOrder();
-        this.useYn = settingCode.isUseYn();
-    }
-
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 설정 코드 응답 변환
      */
     public static SettingCodeResponse from(SettingCode settingCode) {
-        return new SettingCodeResponse(settingCode);
+        return SettingCodeResponse.builder()
+                .id(settingCode.getId().toString())
+                .settingType(settingCode.getSettingType())
+                .settingCode(settingCode.getSettingCode())
+                .settingName(settingCode.getSettingName())
+                .valueType(settingCode.getValueType())
+                .defaultValue(settingCode.getDefaultValue())
+                .requiredYn(settingCode.getRequiredYn())
+                .encryptYn(settingCode.getEncryptYn())
+                .description(settingCode.getDescription())
+                .sortOrder(settingCode.getSortOrder())
+                .useYn(settingCode.getUseYn())
+                .build();
     }
 }

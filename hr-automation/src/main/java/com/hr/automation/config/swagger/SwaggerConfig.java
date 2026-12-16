@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 public class SwaggerConfig {
 
     /**
-     * API 설명과 JWT Bearer 입력 방식을 Swagger UI에 등록한다.
+     * OpenAPI 설정
      */
     @Bean
     public OpenAPI openApi() {

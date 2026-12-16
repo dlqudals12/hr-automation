@@ -8,14 +8,14 @@ import lombok.Getter;
 @Schema(description = "로그인 응답")
 public class LoginResponse {
 
-    @Schema(description = "로그인 후 API 인증에 사용하는 JWT 토큰")
-    private final String token;
     @Schema(description = "로그인한 사용자 정보")
     private final UserResponse user;
 
+    /**
+     * 로그인 생성
+     */
     @Builder
-    public LoginResponse(String token, UserResponse user) {
-        this.token = token;
+    public LoginResponse(UserResponse user) {
         this.user = user;
     }
 }

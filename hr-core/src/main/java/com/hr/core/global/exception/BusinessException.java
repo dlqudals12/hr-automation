@@ -11,10 +11,16 @@ public class BusinessException extends RuntimeException {
 
     private final ResponseCode responseCode;
 
+    /**
+     * 업무 예외 생성
+     */
     public BusinessException(ResponseCode responseCode) {
         this(responseCode, responseCode.getMessage());
     }
 
+    /**
+     * 업무 예외 생성
+     */
     public BusinessException(ResponseCode responseCode, String message) {
         super(message);
         this.responseCode = responseCode;

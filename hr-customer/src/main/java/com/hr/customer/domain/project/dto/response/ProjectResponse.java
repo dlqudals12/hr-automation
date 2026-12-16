@@ -3,11 +3,13 @@ package com.hr.customer.domain.project.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.hr.core.data.model.entity.project.Project;
 import lombok.Getter;
+import lombok.Builder;
 
 /**
  * 프로젝트 관리 조회 결과다.
  */
 @Getter
+@Builder
 @Schema(description = "프로젝트 응답")
 public class ProjectResponse {
 
@@ -30,22 +32,21 @@ public class ProjectResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
-    private ProjectResponse(Project project) {
-        this.id = project.getId().toString();
-        this.customerId = project.getCustomerId().toString();
-        this.customerManagerId = project.getCustomerManagerId() == null ? null : project.getCustomerManagerId().toString();
-        this.groupId = project.getGroupId().toString();
-        this.userId = project.getUserId().toString();
-        this.projectCode = project.getProjectCode();
-        this.projectName = project.getProjectName();
-        this.description = project.getDescription();
-        this.useYn = project.isUseYn();
-    }
-
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 프로젝트 응답 변환
      */
     public static ProjectResponse from(Project project) {
-        return new ProjectResponse(project);
+        return ProjectResponse.builder()
+                .id(project.getId().toString())
+                .customerId(project.getCustomer().getId().toString())
+                .customerManagerId(project.getCustomerManager() == null
+                        ? null : project.getCustomerManager().getId().toString())
+                .groupId(project.getTeamGroup().getId().toString())
+                .userId(project.getUser().getId().toString())
+                .projectCode(project.getProjectCode())
+                .projectName(project.getProjectName())
+                .description(project.getDescription())
+                .useYn(project.getUseYn())
+                .build();
     }
 }

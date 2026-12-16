@@ -6,10 +6,11 @@ dependencies {
     implementation project(':hr-inquiry')
     implementation project(':hr-file')
     implementation project(':hr-ai')
-    implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${rootProject.springdocVersion}"
     runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
+}
+
+tasks.named('bootRun') {
+    workingDir = rootProject.projectDir
 }

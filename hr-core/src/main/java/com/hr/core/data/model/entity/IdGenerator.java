@@ -14,10 +14,13 @@ public final class IdGenerator {
 
     private static int sequence;
 
+    /**
+     * ID 생성기 생성
+     */
     private IdGenerator() { }
 
     /**
-     * 시간 역행과 동일 밀리초 충돌을 방지한다.
+     * ID 생성
      */
     public static synchronized long next() {
         long now = Math.max(System.currentTimeMillis(), lastMillis);

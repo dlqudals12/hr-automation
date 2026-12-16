@@ -11,6 +11,10 @@ import lombok.Getter;
 @Schema(description = "팀 수정 요청")
 public class TeamUpdateRequest {
 
+    @NotNull
+    @Schema(description = "수정 대상 ID")
+    private Long id;
+
     @NotBlank
     @Size(max = 100)
     @Schema(description = "팀명")

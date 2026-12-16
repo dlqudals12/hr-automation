@@ -20,15 +20,18 @@ public class TeamResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
+    /**
+     * 팀 생성
+     */
     private TeamResponse(Team team) {
         this.id = team.getId().toString();
         this.teamName = team.getTeamName();
         this.description = team.getDescription();
-        this.useYn = team.isUseYn();
+        this.useYn = team.getUseYn();
     }
 
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 팀 응답 변환
      */
     public static TeamResponse from(Team team) {
         return new TeamResponse(team);

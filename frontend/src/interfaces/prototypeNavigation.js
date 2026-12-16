@@ -27,8 +27,7 @@ export const prototypeNavigation = {
       { label: '개인 지침 관리', path: '/ai/instructions/personal', icon: 'file' },
       { label: '개인 프로젝트 지침 관리', path: '/ai/instructions/personal-project', icon: 'file' },
       { label: '프롬프트 설정', path: '/ai/prompts', icon: 'file' },
-      { label: '카테고리 관리', path: '/ai/categories', icon: 'folder' },
-      { label: '처리 조건 설정', path: '/ai/conditions', icon: 'sliders' }
+      { label: '카테고리 관리', path: '/ai/categories', icon: 'folder' }
     ] },
     { group: '도구 관리', items: [
       { label: 'MCP 설정', path: '/ai/mcp', icon: 'terminal' },

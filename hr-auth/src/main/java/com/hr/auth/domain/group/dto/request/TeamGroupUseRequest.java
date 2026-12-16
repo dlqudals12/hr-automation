@@ -9,6 +9,10 @@ import lombok.Getter;
 public class TeamGroupUseRequest {
 
     @NotNull
+    @Schema(description = "수정 대상 ID")
+    private Long id;
+
+    @NotNull
     @Schema(description = "사용 여부")
     private Boolean useYn;
 }

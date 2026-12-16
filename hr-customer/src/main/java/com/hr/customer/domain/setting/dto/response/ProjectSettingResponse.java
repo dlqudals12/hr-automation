@@ -3,11 +3,13 @@ package com.hr.customer.domain.setting.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.hr.core.data.model.entity.project.ProjectSetting;
 import lombok.Getter;
+import lombok.Builder;
 
 /**
  * 프로젝트별 설정값 관리 조회 결과다.
  */
 @Getter
+@Builder
 @Schema(description = "프로젝트 설정값 응답")
 public class ProjectSettingResponse {
 
@@ -26,20 +28,18 @@ public class ProjectSettingResponse {
     @Schema(description = "프로젝트 설정값. 암호화 항목은 응답에서 마스킹한다.")
     private final String settingValue;
 
-    private ProjectSettingResponse(ProjectSetting projectSetting, boolean encrypted) {
-        this.id = projectSetting.getId().toString();
-        this.projectId = projectSetting.getProjectId().toString();
-        this.settingCodeId = projectSetting.getSettingCodeId().toString();
-        this.environmentType = projectSetting.getEnvironmentType();
-        this.settingGroupCode = projectSetting.getSettingGroupCode();
-        this.useYn = projectSetting.isUseYn();
-        this.settingValue = encrypted ? null : projectSetting.getSettingValue();
-    }
-
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 프로젝트 설정 응답 변환
      */
     public static ProjectSettingResponse from(ProjectSetting projectSetting, boolean encrypted) {
-        return new ProjectSettingResponse(projectSetting, encrypted);
+        return ProjectSettingResponse.builder()
+                .id(projectSetting.getId().toString())
+                .projectId(projectSetting.getProject().getId().toString())
+                .settingCodeId(projectSetting.getSettingCode().getId().toString())
+                .environmentType(projectSetting.getEnvironmentType())
+                .settingGroupCode(projectSetting.getSettingGroupCode())
+                .useYn(projectSetting.getUseYn())
+                .settingValue(encrypted ? null : projectSetting.getSettingValue())
+                .build();
     }
 }

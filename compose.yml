@@ -11,6 +11,7 @@ services:
     volumes:
       - hr-db:/var/lib/mysql
       - ./hr-automation/src/main/resources/sql/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      - ./hr-automation/src/main/resources/sql/data.sql:/docker-entrypoint-initdb.d/002-data.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -30,14 +31,19 @@ services:
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Set JWT_SECRET_BASE64 in .env}
       PROJECT_SETTING_KEY_BASE64: ${PROJECT_SETTING_KEY_BASE64:-}
       FILE_STORAGE_DIR: /app/files
+      PROJECT_GIT_ROOT: /app/projects
+      GIT_COMMAND: git
+      GIT_CLONE_TIMEOUT_SECONDS: ${GIT_CLONE_TIMEOUT_SECONDS:-180}
       LOCAL_ADMIN_ENABLED: ${LOCAL_ADMIN_ENABLED:-false}
       LOCAL_ADMIN_USER_ID: ${LOCAL_ADMIN_USER_ID:-}
       LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:-}
       LOCAL_ADMIN_EMAIL: ${LOCAL_ADMIN_EMAIL:-}
       LOCAL_ADMIN_USER_NAME: ${LOCAL_ADMIN_USER_NAME:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
     volumes:
       - hr-files:/app/files
+      - ${PROJECT_GIT_ROOT:-./local-projects}:/app/projects
     depends_on:
       mariadb:
         condition: service_healthy

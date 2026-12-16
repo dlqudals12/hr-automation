@@ -22,16 +22,19 @@ public class CustomerResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
+    /**
+     * 고객사 생성
+     */
     private CustomerResponse(Customer customer) {
         this.id = customer.getId().toString();
         this.customerCode = customer.getCustomerCode();
         this.customerName = customer.getCustomerName();
         this.description = customer.getDescription();
-        this.useYn = customer.isUseYn();
+        this.useYn = customer.getUseYn();
     }
 
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 고객사 응답 변환
      */
     public static CustomerResponse from(Customer customer) {
         return new CustomerResponse(customer);

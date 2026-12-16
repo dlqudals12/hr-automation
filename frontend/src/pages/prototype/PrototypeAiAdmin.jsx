@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
+import { usePrototypeChatDialog } from '../../state/PrototypeChatDialogContext.jsx'
 import { PrototypeTitle, PrototypeModal, PrototypeStatus, PrototypeEmpty } from '../../components/PrototypeUi.jsx'
 import PrototypeMarkdown from '../../components/PrototypeMarkdown.jsx'
-import { conditionOptions, defaultConditions } from '../../interfaces/prototypeWorkflow.js'
 
 const instructionTypes = [
   ['COMPANY_GLOBAL', '회사 전체 공통', '회사', '-'], ['COMPANY_PROJECT', '회사 프로젝트별', '회사', '인사 포털'],
@@ -16,6 +16,7 @@ const baseRules = [
 
 export default function PrototypeAiAdmin({ feature, sub }) {
   const { data, setData } = usePrototype()
+  const { openChat } = usePrototypeChatDialog()
   const [modal, setModal] = useState('')
   const [editing, setEditing] = useState(null)
   const [authState, setAuthState] = useState('인증 대기')
@@ -24,8 +25,9 @@ export default function PrototypeAiAdmin({ feature, sub }) {
   const [preview, setPreview] = useState(false)
   const [guardInput, setGuardInput] = useState('담당자 email@example.com에게 문의하세요.')
   const [guardResult, setGuardResult] = useState('')
-  const [globalConditions, setGlobalConditions] = useState({ ...defaultConditions, ...data.globalConditions })
   const [categoryName, setCategoryName] = useState('')
+  const [categoryDraft, setCategoryDraft] = useState(null)
+  const [categoryError, setCategoryError] = useState('')
   const accounts = data.accounts || []
   const rules = data.guardrails?.length ? data.guardrails : baseRules
 
@@ -59,8 +61,53 @@ export default function PrototypeAiAdmin({ feature, sub }) {
     }
   }
 
+  function editCategory(category) {
+    setCategoryDraft({ id: category.id, code: category.code || category.id.toUpperCase().replaceAll('-', '_'),
+      name: category.name, parentId: category.parentId || '', description: category.description || '',
+      order: category.order ?? 0, enabledYn: category.enabledYn !== false })
+    setCategoryError('')
+    setModal('edit-category')
+  }
+
+  function saveCategory(event) {
+    event.preventDefault()
+    const code = categoryDraft.code.trim().toUpperCase()
+    const name = categoryDraft.name.trim()
+    const categories = data.categories || []
+
+    if (!code || !name) {
+      setCategoryError('카테고리 코드와 이름을 입력하세요.')
+      return
+    }
+
+    if (categories.some(item => item.id !== categoryDraft.id &&
+      (item.code || item.id.toUpperCase().replaceAll('-', '_')).toUpperCase() === code)) {
+      setCategoryError('이미 사용 중인 카테고리 코드입니다.')
+      return
+    }
+
+    let parent = categories.find(item => item.id === categoryDraft.parentId)
+    while (parent) {
+      if (parent.id === categoryDraft.id) {
+        setCategoryError('자신 또는 하위 카테고리를 상위 카테고리로 선택할 수 없습니다.')
+        return
+      }
+      parent = categories.find(item => item.id === parent.parentId)
+    }
+
+    const updated = categories.map(item => item.id === categoryDraft.id ? { ...item,
+      code, name, parentId: categoryDraft.parentId || null, description: categoryDraft.description.trim(),
+      order: Number(categoryDraft.order), enabledYn: categoryDraft.enabledYn } : item)
+    const levelOf = item => {
+      const parentCategory = updated.find(value => value.id === item.parentId)
+      return parentCategory ? levelOf(parentCategory) + 1 : 1
+    }
+    setData(current => ({ ...current, categories: updated.map(item => ({ ...item, level: levelOf(item) })) }))
+    setModal('')
+  }
+
   const title = ({ agents: 'AI Agent 설정', accounts: 'AI 계정 관리', models: '모델 설정', instructions: 'AGENTS.md 지침 관리',
-    categories: '카테고리 관리', conditions: '처리 조건 설정',
+    categories: '카테고리 관리',
     mcp: 'MCP 설정', guardrails: '가드레일 관리', runs: 'AI 실행 현황', usage: 'AI 사용 이력', tokens: '토큰 사용량' })[feature] || feature
 
   return <><PrototypeTitle section="AI 관리" title={title} description="연결되지 않은 항목은 화면용 예시로 표시합니다."
@@ -74,23 +121,18 @@ export default function PrototypeAiAdmin({ feature, sub }) {
       <label>기본 Agent<select value={data.preferences?.agent || 'CODEX'} onChange={event => setData(current => ({ ...current, preferences: { ...current.preferences, agent: event.target.value } }))}><option>CODEX</option><option>CLAUDE_CODE</option></select></label>
       <label>모델<select value={data.preferences?.model || '기본 모델'} onChange={event => setData(current => ({ ...current, preferences: { ...current.preferences, model: event.target.value } }))}><option>기본 모델</option><option>분석 모델</option></select></label>
       <label>Reasoning<select value={data.preferences?.reasoning || 'MEDIUM'} onChange={event => setData(current => ({ ...current, preferences: { ...current.preferences, reasoning: event.target.value } }))}><option>LOW</option><option>MEDIUM</option><option>HIGH</option></select></label></div></section>}
-    {feature === 'conditions' && <section className="prototype-section"><h2>Global 처리 조건 기본값</h2>
-      <p className="prototype-muted">신규 문의에만 복사됩니다. 기존 문의의 저장 조건은 소급 변경되지 않습니다.</p>
-      <div className="prototype-condition-grid">{conditionOptions.map(([key, label]) => <label className="prototype-check" key={key}>
-        <input type="checkbox" checked={Boolean(globalConditions[key])} onChange={event => setGlobalConditions(current => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}</div>
-      <div className="prototype-inline-actions"><button onClick={() => setGlobalConditions({ ...defaultConditions })}>전체 선택</button>
-        <button onClick={() => setGlobalConditions(Object.fromEntries(conditionOptions.map(([key]) => [key, false])))}>전체 해제</button>
-        <button className="primary" onClick={() => setData(current => ({ ...current, globalConditions }))}>기본값 저장</button></div>
-      <p className="prototype-muted">이 설정은 작업 허용 범위이며 회사 보안 정책과 운영 승인 기준을 변경하지 않습니다.</p></section>}
     {feature === 'categories' && <section className="prototype-section"><h2>문의 카테고리</h2>
       <p className="prototype-muted">분류는 문의 제목·내용과 활성 카테고리만 사용하는 Mock 예시입니다. 실제 AI 분류는 수행하지 않습니다.</p>
       <div className="prototype-inline-actions"><input value={categoryName} placeholder="새 카테고리명" onChange={event => setCategoryName(event.target.value)} />
-        <button className="primary" disabled={!categoryName.trim()} onClick={() => { setData(current => ({ ...current,
-          categories: [...(current.categories || []), { id: `cat-${Date.now()}`, name: categoryName.trim(), enabledYn: true, order: (current.categories || []).length + 1 }] })); setCategoryName('') }}>등록</button></div>
-      <div className="prototype-table-wrap"><table><thead><tr><th>순서</th><th>카테고리명</th><th>사용 여부</th><th>관리</th></tr></thead><tbody>
-        {(data.categories || []).map(category => <tr key={category.id}><td>{category.order}</td><td>{category.name}</td><td>{category.enabledYn ? '사용' : '미사용'}</td>
-          <td><button onClick={() => { const name = window.prompt('카테고리명', category.name); if (!name?.trim()) return
-            setData(current => ({ ...current, categories: current.categories.map(item => item.id === category.id ? { ...item, name: name.trim() } : item) })) }}>수정</button>
+        <button className="primary" disabled={!categoryName.trim()} onClick={() => { const id = `cat-${Date.now()}`
+          setData(current => ({ ...current, categories: [...(current.categories || []), {
+            id, code: id.toUpperCase().replaceAll('-', '_'), name: categoryName.trim(), parentId: null,
+            level: 1, description: '', enabledYn: true, order: (current.categories || []).length + 1 }] })); setCategoryName('') }}>등록</button></div>
+      <div className="prototype-table-wrap"><table><thead><tr><th>순서</th><th>코드</th><th>카테고리명</th><th>상위 카테고리</th><th>사용 여부</th><th>관리</th></tr></thead><tbody>
+        {(data.categories || []).slice().sort((left, right) => left.order - right.order).map(category => <tr key={category.id}>
+          <td>{category.order}</td><td>{category.code || category.id.toUpperCase().replaceAll('-', '_')}</td><td>{category.name}</td>
+          <td>{(data.categories || []).find(item => item.id === category.parentId)?.name || '-'}</td><td>{category.enabledYn ? '사용' : '미사용'}</td>
+          <td><button onClick={() => editCategory(category)}>수정</button>
             <button onClick={() => setData(current => ({ ...current, categories: current.categories.map(item => item.id === category.id ? { ...item, enabledYn: !item.enabledYn } : item) }))}>
               {category.enabledYn ? '비활성화' : '활성화'}</button></td></tr>)}</tbody></table></div></section>}
     {feature === 'accounts' && <section className="prototype-section"><div className="prototype-section-head"><h2>AI 계정 목록</h2><small>{accounts.length}건</small></div>
@@ -134,9 +176,28 @@ export default function PrototypeAiAdmin({ feature, sub }) {
       {Object.entries(data.chats || {}).length ? <table><thead><tr><th>대화방</th><th>문의</th><th>Agent</th><th>실행 상태</th><th>메시지</th><th>열기</th></tr></thead><tbody>
         {Object.entries(data.chats).map(([id, chat]) => <tr key={id}><td>{chat.title || id}</td><td>{id.startsWith('general') ? '-' : id}</td><td>{chat.agent || 'CODEX'}</td>
           <td><PrototypeStatus value={chat.status} type="ai" /></td><td>{chat.messages?.length || 0}</td>
-          <td><button onClick={() => window.open(`/prototype/chat/${id}`, `hr-chat-${id}`, 'width=1400,height=900')}>열기 ↗</button></td></tr>)}</tbody></table> :
+          <td><button onClick={() => openChat(id)}>열기</button></td></tr>)}</tbody></table> :
         <PrototypeEmpty>아직 Mock 실행 이력이 없습니다. 문의 상세에서 분석을 시작해 보세요.</PrototypeEmpty>}
       {feature === 'tokens' && <p className="prototype-muted">실제 토큰 사용량은 연결된 AI 서비스가 없어 표시하지 않습니다.</p>}</section>}
+    {modal === 'edit-category' && categoryDraft && <PrototypeModal title="문의 카테고리 수정" onClose={() => setModal('')} wide
+      footer={<><button onClick={() => setModal('')}>취소</button><button className="primary" type="submit" form="prototype-category-edit-form">저장</button></>}>
+      <form id="prototype-category-edit-form" className="prototype-form-grid" onSubmit={saveCategory}>
+        <label>카테고리 코드 *<input value={categoryDraft.code} required maxLength="100"
+          onChange={event => setCategoryDraft(current => ({ ...current, code: event.target.value }))} /></label>
+        <label>카테고리명 *<input value={categoryDraft.name} required maxLength="200"
+          onChange={event => setCategoryDraft(current => ({ ...current, name: event.target.value }))} /></label>
+        <label>상위 카테고리<select value={categoryDraft.parentId}
+          onChange={event => setCategoryDraft(current => ({ ...current, parentId: event.target.value }))}>
+          <option value="">최상위 카테고리</option>{(data.categories || []).filter(item => item.id !== categoryDraft.id).map(item =>
+            <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>표시 순서<input type="number" min="0" required value={categoryDraft.order}
+          onChange={event => setCategoryDraft(current => ({ ...current, order: event.target.value }))} /></label>
+        <label className="span-two">설명<textarea rows="4" maxLength="500" value={categoryDraft.description}
+          onChange={event => setCategoryDraft(current => ({ ...current, description: event.target.value }))} /></label>
+        <label className="span-two prototype-check"><input type="checkbox" checked={categoryDraft.enabledYn}
+          onChange={event => setCategoryDraft(current => ({ ...current, enabledYn: event.target.checked }))} />사용</label>
+        {categoryError && <p className="span-two prototype-form-error" role="alert">{categoryError}</p>}
+      </form></PrototypeModal>}
     {modal === 'new-account' && <PrototypeModal title="AI 계정 등록" onClose={() => setModal('')} footer={<><button onClick={() => setModal('')}>취소</button><button form="prototype-account-form" className="primary">등록</button></>}>
       <form id="prototype-account-form" className="prototype-form-grid" onSubmit={addAccount}><label>계정명<input name="name" required /></label>
         <label>Agent<select name="agent"><option>CODEX</option><option>CLAUDE_CODE</option></select></label><label>소유 범위<select name="scope"><option>COMPANY</option><option>GROUP</option><option>PERSONAL</option></select></label>

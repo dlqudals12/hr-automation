@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class HealthController {
 
     /**
-     * Spring 애플리케이션이 요청을 받을 수 있으면 정상 응답한다.
+     * 상태 확인
      */
     @GetMapping("/health")
     public String health() {

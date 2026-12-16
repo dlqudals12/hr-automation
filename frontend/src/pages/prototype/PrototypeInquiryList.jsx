@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
+import { usePrototypeChatDialog } from '../../state/PrototypeChatDialogContext.jsx'
 import { statuses, statusLabels } from '../../interfaces/inquiry.js'
 import { PrototypeTitle, PrototypeStatus, PrototypeModal, PrototypeEmpty } from '../../components/PrototypeUi.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -13,6 +14,7 @@ const today = () => new Date().toISOString().slice(0, 16).replace('T', ' ')
 export default function PrototypeInquiryList({ scope = 'all' }) {
   const navigate = useNavigate()
   const { data, setData } = usePrototype()
+  const { openChat } = usePrototypeChatDialog()
   const [filters, setFilters] = useState(initialFilters)
   const [applied, setApplied] = useState(initialFilters)
   const [selected, setSelected] = useState([])
@@ -51,6 +53,7 @@ export default function PrototypeInquiryList({ scope = 'all' }) {
     const receivedAt = today()
     const item = { id, customer, project, categoryId: String(fields.get('categoryId') || 'cat-8'),
       assignee: String(fields.get('assignee')), sourceType: String(fields.get('sourceType')),
+      externalCommunityId: String(fields.get('externalCommunityId') || '').trim(),
       title: String(fields.get('title')), content: String(fields.get('content')), inquiryStatus: 'RECEIVED', aiStatus: 'IDLE',
       receivedAt, statusChangedAt: receivedAt, attachments: attachments.map(file => ({ name: file.name, size: file.size, type: file.type })),
       history: [{ previousStatus: null, inquiryStatus: 'RECEIVED', changedBy: '이관리', changedAt: receivedAt }] }
@@ -64,7 +67,8 @@ export default function PrototypeInquiryList({ scope = 'all' }) {
   function openSelectedAnalysis() {
     if (!selected.length) return
     const id = selected[0]
-    window.open(`/prototype/chat/${id}?intent=analysis`, `hr-chat-${id}`, 'width=1400,height=900,resizable=yes,scrollbars=yes')
+    if (data.inquiries.find(item => item.id === id)?.inquiryStatus !== 'IN_PROGRESS') return
+    openChat(id, 'analysis')
   }
 
   return <><PrototypeTitle section="HR 운영" title={labels[scope] || labels.all}
@@ -86,7 +90,8 @@ export default function PrototypeInquiryList({ scope = 'all' }) {
       <div className="prototype-filter-actions"><button onClick={() => { setFilters(initialFilters); setApplied(initialFilters); setPage(0) }}>초기화</button>
         <button className="primary" onClick={() => { setApplied(filters); setPage(0) }}><Icon name="search" /> 조회</button></div></section>
     <section className="prototype-section"><div className="prototype-section-head"><h2>문의 목록 <small>{rows.length}건</small></h2>
-      <button disabled={!selected.length} onClick={openSelectedAnalysis}>선택 문의 분석 ({selected.length})</button></div>
+      <button disabled={!selected.length || data.inquiries.find(item => item.id === selected[0])?.inquiryStatus !== 'IN_PROGRESS'}
+        onClick={openSelectedAnalysis}>선택 문의 분석 ({selected.length})</button></div>
       <div className="prototype-table-wrap"><table className="prototype-data-table"><thead><tr>
         <th><input type="checkbox" aria-label="전체 선택" checked={shown.length > 0 && shown.every(item => selected.includes(item.id))}
           onChange={event => setSelected(event.target.checked ? shown.map(item => item.id) : [])} /></th>
@@ -97,7 +102,7 @@ export default function PrototypeInquiryList({ scope = 'all' }) {
         <td className="prototype-table-title"><Link to={`/prototype/inquiries/${scope}/${item.id}`}>{item.title}</Link></td>
         <td>{item.sourceType}</td><td><PrototypeStatus value={item.inquiryStatus} /></td><td><PrototypeStatus value={data.chats?.[item.id]?.status || item.aiStatus || 'IDLE'} type="ai" /></td>
         <td>{item.assignee}</td><td>{item.receivedAt}</td><td>{item.statusChangedAt}</td>
-        <td><button className="prototype-link-button" onClick={() => window.open(`/prototype/chat/${item.id}`, `hr-chat-${item.id}`, 'width=1400,height=900,resizable=yes,scrollbars=yes')}>열기 ↗</button></td></tr>)}</tbody></table>
+        <td><button className="prototype-link-button" onClick={() => openChat(item.id)}>열기</button></td></tr>)}</tbody></table>
         {!rows.length && <PrototypeEmpty>검색 조건에 맞는 문의가 없습니다.</PrototypeEmpty>}</div>
       <div className="prototype-pagination"><span>총 {rows.length}건 · {page + 1} / {Math.max(1, Math.ceil(rows.length / 10))} 페이지</span>
         <button disabled={page === 0} onClick={() => setPage(value => value - 1)}>이전</button>
@@ -113,6 +118,7 @@ export default function PrototypeInquiryList({ scope = 'all' }) {
         <label>담당자<select name="assignee">{['김담당', '이관리'].map(name => <option key={name}>{name}</option>)}</select></label>
         <label>카테고리<select name="categoryId">{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>접수 경로<select name="sourceType">{['ITSM', 'EMAIL', 'PHONE', 'ETC'].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>외부 문의 ID<input name="externalCommunityId" maxLength="125" placeholder="있는 경우 입력" /></label>
         <label className="span-two">문의 제목 *<input name="title" required maxLength="500" /></label>
         <label className="span-two">문의 내용 *<textarea name="content" required rows="6" /></label>
         <div className="span-two"><PrototypeAttachmentInput onChange={setAttachments} /></div>

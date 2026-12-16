@@ -1,8 +1,18 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
+  docker:
+    compose:
+      file: compose.boot.yml
   datasource:
     url: ${DB_URL:jdbc:mariadb://localhost:3307/hr_automation}
     username: ${DB_USER:hr}
     password: ${DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:sql/schema.sql
+      data-locations: classpath:sql/data.sql
   jpa:
     hibernate:
       ddl-auto: validate
@@ -17,16 +27,29 @@ spring:
 server:
   port: 8080
 hr:
+  web:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   jwt:
     secret-base64: ${JWT_SECRET_BASE64:}
-    expiration-minutes: 60
+    access-minutes: ${JWT_ACCESS_MINUTES:60}
+    refresh-minutes: ${JWT_REFRESH_MINUTES:10080}
   file:
     storage-dir: ${FILE_STORAGE_DIR:./local-files}
-  local-admin:
-    enabled: ${LOCAL_ADMIN_ENABLED:false}
-    user-id: ${LOCAL_ADMIN_USER_ID:}
-    password: ${LOCAL_ADMIN_PASSWORD:}
-    email: ${LOCAL_ADMIN_EMAIL:}
-    user-name: ${LOCAL_ADMIN_USER_NAME:}
   setting-secret:
     key-base64: ${PROJECT_SETTING_KEY_BASE64:}
+  git:
+    project-root: ${PROJECT_GIT_ROOT:C:/hr-automation-git}
+    command: ${GIT_COMMAND:git}
+    clone-timeout-seconds: ${GIT_CLONE_TIMEOUT_SECONDS:180}
+  ai:
+    agent-account:
+      storage-dir: ${CODEX_ACCOUNT_STORAGE_DIR:./hr-ai/src/main/resources/codex-data}
+      codex-command: ${CODEX_COMMAND:codex}
+      analysis-work-dir: ${CODEX_ANALYSIS_WORK_DIR:.}
+      analysis-timeout-seconds: ${CODEX_ANALYSIS_TIMEOUT_SECONDS:600}
+      token-key-base64: ${AGENT_TOKEN_KEY_BASE64:}
+    async:
+      inquiry-registered-listener:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 100

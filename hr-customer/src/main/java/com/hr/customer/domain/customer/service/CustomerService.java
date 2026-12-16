@@ -1,9 +1,9 @@
 package com.hr.customer.domain.customer.service;
 
-import com.hr.core.global.exception.BusinessException;
-import com.hr.core.global.response.ResponseCode;
+import com.hr.core.global.exception.DataNotFoundException;
+import com.hr.core.global.exception.DuplicatedException;
 import com.hr.core.data.model.entity.customer.Customer;
-import com.hr.customer.data.repository.customer.CustomerRepository;
+import com.hr.core.data.repository.customer.CustomerRepository;
 import com.hr.customer.domain.customer.dto.request.CustomerRequest;
 import com.hr.customer.domain.customer.dto.request.CustomerUpdateRequest;
 import com.hr.customer.domain.customer.dto.response.CustomerResponse;
@@ -22,7 +22,7 @@ public class CustomerService {
     private final CustomerRepository customerRepository;
 
     /**
-     * 검색 조건에 맞는 목록을 조회한다.
+     * 고객사 목록 조회
      */
     @Transactional(readOnly = true)
     public List<CustomerResponse> customers(String customerName, String customerCode, Boolean useYn) {
@@ -32,19 +32,19 @@ public class CustomerService {
     }
 
     /**
-     * 식별자로 상세 정보를 조회한다.
+     * 고객사 조회
      */
     @Transactional(readOnly = true)
     public CustomerResponse customer(Long id) {
         // 없는 고객사는 상세 조회에 포함하지 않는다.
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+                .orElseThrow(DataNotFoundException::new);
 
         return CustomerResponse.from(customer);
     }
 
     /**
-     * 새 정보를 등록한다.
+     * 고객사 등록
      */
     @Transactional
     public void register(CustomerRequest request) {
@@ -62,13 +62,13 @@ public class CustomerService {
     }
 
     /**
-     * 기존 정보를 수정한다.
+     * 고객사 수정
      */
     @Transactional
     public void update(Long id, CustomerUpdateRequest request) {
         // 없는 고객사의 수정 요청은 거부한다.
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+                .orElseThrow(DataNotFoundException::new);
 
         // 변경하려는 고객사 코드가 다른 행과 충돌하는지 확인한다.
         validateCode(request.getCustomerCode(), customer);
@@ -78,13 +78,13 @@ public class CustomerService {
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 고객사 사용 여부 변경
      */
     @Transactional
     public void updateUse(Long id, boolean useYn) {
         // 없는 고객사의 사용 상태는 변경할 수 없다.
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+                .orElseThrow(DataNotFoundException::new);
 
         // 물리 삭제 대신 사용 상태를 변경한다.
         customer.changeUse(useYn);
@@ -92,7 +92,7 @@ public class CustomerService {
 
 
     /**
-     * 등록된 고객사 코드와 충돌하지 않게 한다.
+     * 고객사 코드 중복 검증
      */
     private void validateCode(String code, Customer current) {
         // 코드가 입력되지 않으면 중복을 검사할 대상이 없다.
@@ -107,7 +107,7 @@ public class CustomerService {
 
         // 다른 고객사가 이미 쓰는 코드는 등록하지 않는다.
         if (customerRepository.existsByCustomerCode(code)) {
-            throw new BusinessException(ResponseCode.CONFLICT, "중복 고객사 코드");
+            throw new DuplicatedException("중복 고객사 코드");
         }
     }
 

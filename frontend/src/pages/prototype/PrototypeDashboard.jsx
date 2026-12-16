@@ -3,17 +3,16 @@ import { Link } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
 import { PrototypeTitle, PrototypeStatus, PrototypeEmpty } from '../../components/PrototypeUi.jsx'
 
-const open = inquiry => !['COMPLETED', 'RESOLVED'].includes(inquiry.inquiryStatus)
+const open = inquiry => !['COMPLETED', 'REJECTED'].includes(inquiry.inquiryStatus)
 
 export default function PrototypeDashboard() {
   const { data } = usePrototype()
   const inquiries = data.inquiries || []
   const summary = [
-    ['미처리 문의', inquiries.filter(item => item.inquiryStatus === 'RECEIVED').length],
-    ['분석 중', inquiries.filter(item => item.inquiryStatus === 'ANALYZING').length],
-    ['해결 진행 중', inquiries.filter(item => item.inquiryStatus === 'RESOLVING').length],
-    ['검증 중', inquiries.filter(item => item.inquiryStatus === 'VERIFYING').length],
-    ['완료', inquiries.filter(item => item.inquiryStatus === 'COMPLETED').length]
+    ['접수 대기', inquiries.filter(item => item.inquiryStatus === 'RECEIVED').length],
+    ['처리 중', inquiries.filter(item => item.inquiryStatus === 'IN_PROGRESS').length],
+    ['반려', inquiries.filter(item => item.inquiryStatus === 'REJECTED').length],
+    ['답변 완료', inquiries.filter(item => item.inquiryStatus === 'COMPLETED').length]
   ]
   const sections = [
     ['내 미처리 문의', inquiries.filter(item => item.assignee === '김담당' && open(item)), '/prototype/inquiries/my'],
@@ -36,6 +35,6 @@ export default function PrototypeDashboard() {
           <p key={id}><Link to={`/prototype/chats?room=${id}`}>{chat.title || id}</Link> · 실행 중</p>) :
         <PrototypeEmpty>실행 중인 AI 작업이 없습니다.</PrototypeEmpty>}</section>
       <section className="prototype-section"><div className="prototype-section-head"><h2>최근 완료 작업</h2><Link to="/prototype/executions">실행 이력 ›</Link></div>
-        {inquiries.filter(item => item.inquiryStatus === 'COMPLETED').map(item =>
-          <p key={item.id}><Link to={`/prototype/inquiries/all/${item.id}`}>{item.title}</Link> · {item.statusChangedAt}</p>)}</section></div></>
+        {inquiries.filter(item => data.executionRuns?.[item.id]?.some(run => run.status === 'COMPLETED')).map(item =>
+          <p key={item.id}><Link to={`/prototype/inquiries/all/${item.id}`}>{item.title}</Link> · 작업 완료</p>)}</section></div></>
 }

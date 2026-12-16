@@ -1,17 +1,40 @@
-const base = '/api/v1'
+import axios from 'axios'
 
-export async function request(path, { token, ...options } = {}) {
-  const response = await fetch(`${base}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers
-    }
-  })
-  const result = response.status === 204 ? null : await response.json()
+const client = axios.create({ baseURL: '/api/v1', withCredentials: true })
 
-  if (!response.ok) throw new Error(result?.message || `요청 실패 (${response.status})`)
+let refreshPromise
 
-  return result?.data ?? null
+client.interceptors.response.use(response => response, async failure => {
+  const original = failure.config
+  const authPath = ['/auth/login', '/auth/refresh', '/auth/logout'].includes(original?.url)
+
+  if (failure.response?.status !== 401 || !original || original._retry || authPath) {
+    return Promise.reject(failure)
+  }
+
+  original._retry = true
+
+  try {
+    refreshPromise ||= client.post('/auth/refresh').finally(() => { refreshPromise = null })
+    await refreshPromise
+    return client.request(original)
+  } catch (refreshError) {
+    window.dispatchEvent(new Event('hr:auth-expired'))
+    return Promise.reject(refreshError)
+  }
+})
+
+export async function request(path, { token, body, ...options } = {}) {
+  try {
+    const response = await client.request({
+      url: path,
+      ...options,
+      data: typeof body === 'string' ? JSON.parse(body) : body,
+      headers: { ...options.headers }
+    })
+    return response.data?.data ?? null
+  } catch (failure) {
+    const message = failure.response?.data?.message || failure.message || '요청에 실패했습니다.'
+    throw new Error(message)
+  }
 }

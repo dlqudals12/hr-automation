@@ -1,10 +1,12 @@
 package com.hr.customer.domain.setting.service;
 
-import com.hr.core.global.exception.BusinessException;
-import com.hr.core.global.response.ResponseCode;
+import com.hr.core.global.exception.BadRequestException;
+import com.hr.core.global.exception.ConflictException;
+import com.hr.core.global.exception.DataNotFoundException;
+import com.hr.core.global.exception.DuplicatedException;
 import com.hr.core.data.model.entity.project.SettingCode;
-import com.hr.customer.data.repository.setting.SettingCodeRepository;
-import com.hr.customer.data.repository.setting.ProjectSettingRepository;
+import com.hr.core.data.repository.setting.SettingCodeRepository;
+import com.hr.core.data.repository.setting.ProjectSettingRepository;
 import com.hr.customer.domain.setting.dto.request.SettingCodeRequest;
 import com.hr.customer.domain.setting.dto.request.SettingCodeUpdateRequest;
 import com.hr.customer.domain.setting.dto.response.SettingCodeResponse;
@@ -24,7 +26,7 @@ public class SettingCodeService {
     private final ProjectSettingRepository projectSettingRepository;
 
     /**
-     * 검색 조건에 맞는 목록을 조회한다.
+     * 설정 코드 목록 조회
      */
     @Transactional(readOnly = true)
     public List<SettingCodeResponse> settingCodes(String settingType, String settingCode, String settingName, Boolean useYn) {
@@ -33,18 +35,18 @@ public class SettingCodeService {
     }
 
     /**
-     * 식별자로 상세 정보를 조회한다.
+     * 설정 코드 조회
      */
     @Transactional(readOnly = true)
     public SettingCodeResponse settingCode(Long id) {
         // 없는 설정 항목의 상세 조회는 404로 처리한다.
-        SettingCode settingCode = settingCodeRepository.findById(id).orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+        SettingCode settingCode = settingCodeRepository.findById(id).orElseThrow(DataNotFoundException::new);
 
         return SettingCodeResponse.from(settingCode);
     }
 
     /**
-     * 새 정보를 등록한다.
+     * 설정 코드 등록
      */
     @Transactional
     public void register(SettingCodeRequest request) {
@@ -72,20 +74,20 @@ public class SettingCodeService {
     }
 
     /**
-     * 기존 정보를 수정한다.
+     * 설정 코드 수정
      */
     @Transactional
     public void update(Long id, SettingCodeUpdateRequest request) {
         // 없는 설정 항목은 수정하지 않는다.
-        SettingCode settingCode = settingCodeRepository.findById(id).orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+        SettingCode settingCode = settingCodeRepository.findById(id).orElseThrow(DataNotFoundException::new);
 
         // 변경된 유형·코드와 비밀 기본값을 저장 전에 검사한다.
         validateCode(request.getSettingType(), request.getSettingCode(), settingCode);
         validateSecretDefault(request.isEncryptYn(), request.getDefaultValue());
 
         // 기존 설정값이 있으면 암호화 여부를 바꿀 수 없다.
-        if (settingCode.isEncryptYn() != request.isEncryptYn() && projectSettingRepository.existsBySettingCodeId(id)) {
-            throw new BusinessException(ResponseCode.CONFLICT, "설정값이 존재해 암호화 여부를 변경할 수 없음");
+        if (settingCode.getEncryptYn() != request.isEncryptYn() && projectSettingRepository.existsBySettingCode_Id(id)) {
+            throw new ConflictException("설정값이 존재해 암호화 여부를 변경할 수 없음");
         }
 
         // 검증된 설정 항목 정의를 갱신한다.
@@ -93,19 +95,19 @@ public class SettingCodeService {
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 설정 코드 사용 여부 변경
      */
     @Transactional
     public void use(Long id, boolean useYn) {
         // 없는 설정 항목의 사용 상태는 변경할 수 없다.
-        SettingCode settingCode = settingCodeRepository.findById(id).orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+        SettingCode settingCode = settingCodeRepository.findById(id).orElseThrow(DataNotFoundException::new);
 
         // 물리 삭제 대신 사용 상태를 변경한다.
         settingCode.changeUse(useYn);
     }
 
     /**
-     * 같은 유형에서 설정 코드를 중복 등록하지 않는다.
+     * 설정 코드 코드 중복 검증
      */
     private void validateCode(String type, String code, SettingCode current) {
         // 현재 항목의 유형·코드를 유지하는 수정은 중복이 아니다.
@@ -115,17 +117,17 @@ public class SettingCodeService {
 
         // 다른 항목에서 이미 사용하는 유형·코드 조합은 저장하지 않는다.
         if (settingCodeRepository.existsBySettingTypeAndSettingCode(type, code)) {
-            throw new BusinessException(ResponseCode.CONFLICT, "중복 설정 코드");
+            throw new DuplicatedException("중복 설정 코드");
         }
     }
 
     /**
-     * 암호화 대상의 기본값이 평문으로 보관되지 않게 한다.
+     * 암호화 기본값 검증
      */
     private void validateSecretDefault(boolean encryptYn, String defaultValue) {
         // 비밀 기본값이 설정 파일과 응답에 평문으로 노출되지 않게 한다.
         if (encryptYn && defaultValue != null && !defaultValue.isBlank()) {
-            throw new BusinessException(ResponseCode.BAD_REQUEST, "암호화 항목의 기본값은 설정할 수 없음");
+            throw new BadRequestException("암호화 항목의 기본값은 설정할 수 없음");
         }
     }
 

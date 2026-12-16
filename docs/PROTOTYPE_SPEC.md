@@ -236,14 +236,12 @@ RAG 관련 기능은 최후순위 개발 대상으로 현재 프로토타입의 
 
 ### 문의 상태
 
-- RECEIVED: 접수
-- ANALYZING: 분석 중
-- ANALYZED: 분석 완료
-- RESOLVING: 해결 중
-- VERIFYING: 검증 중
-- RESOLVED: 해결 완료
-- COMPLETED: 처리 완료
-- ON_HOLD: 보류
+- RECEIVED: 접수 대기
+- IN_PROGRESS: 처리 중
+- REJECTED: 반려
+- COMPLETED: 답변 완료
+
+분석·작업 진행은 문의 상태와 분리한다. 작업 차수 상태는 ANALYZING(분석 중), READY(실행 준비), RUNNING(실행 중), COMPLETED(작업 완료), FAILED(작업 실패)를 사용한다.
 
 문의 상태와 AI 실행 상태는 서로 다른 상태로 표시한다.
 

@@ -1,5 +1,9 @@
 package com.hr.core.data.model.entity.user;
 
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+
 import com.hr.core.data.model.entity.BaseEntity;
 import io.hypersistence.utils.hibernate.id.Tsid;
 import jakarta.persistence.Column;
@@ -30,13 +34,15 @@ public class User extends BaseEntity {
     @Comment("사용자 TSID")
     private Long id;
 
-    @Column(name = "TEAM_ID", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "TEAM_ID", nullable = false)
     @Comment("소속 팀 ID")
-    private Long teamId;
+    private Team team;
 
-    @Column(name = "GROUP_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "TEAM_GROUP_ID")
     @Comment("소속 그룹 ID")
-    private Long groupId;
+    private TeamGroup teamGroup;
 
     @Column(name = "LOGIN_ID", nullable = false, length = 100)
     @Comment("로그인 ID")
@@ -65,31 +71,34 @@ public class User extends BaseEntity {
 
     @Column(name = "LEADER_YN", nullable = false)
     @Comment("팀 리더 여부")
-    private boolean leaderYn;
+    private Boolean leaderYn = false;
 
     @Column(name = "USE_YN", nullable = false)
     @Comment("사용 여부")
-    private boolean useYn = true;
+    private Boolean useYn = true;
 
+    /**
+     * 사용자 생성
+     */
     @Builder
-    public User(Long teamId, Long groupId, String loginId, String password, String userName, String email, String phoneNumber, Role roleType, boolean leaderYn) {
-        this.teamId = teamId;
-        this.groupId = groupId;
+    public User(Team team, TeamGroup teamGroup, String loginId, String password, String userName, String email, String phoneNumber, Role roleType, Boolean leaderYn) {
+        this.team = team;
+        this.teamGroup = teamGroup;
         this.loginId = loginId;
         this.password = password;
         this.userName = userName;
         this.email = email;
         this.phoneNumber = phoneNumber;
         this.roleType = roleType;
-        this.leaderYn = leaderYn;
+        this.leaderYn = leaderYn == null ? false : leaderYn;
     }
 
     /**
-     * 내부 사용자 관리의 수정 가능한 정보를 변경한다.
+     * 사용자 수정
      */
-    public void update(Long teamId, Long groupId, String userName, String email, String phoneNumber, Role roleType, boolean leaderYn) {
-        this.teamId = teamId;
-        this.groupId = groupId;
+    public void update(Team team, TeamGroup teamGroup, String userName, String email, String phoneNumber, Role roleType, Boolean leaderYn) {
+        this.team = team;
+        this.teamGroup = teamGroup;
         this.userName = userName;
         this.email = email;
         this.phoneNumber = phoneNumber;
@@ -98,9 +107,9 @@ public class User extends BaseEntity {
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 사용자 사용 여부 변경
      */
-    public void changeUse(boolean useYn) {
+    public void changeUse(Boolean useYn) {
         this.useYn = useYn;
     }
 }

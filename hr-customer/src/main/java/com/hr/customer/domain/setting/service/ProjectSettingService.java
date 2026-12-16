@@ -1,12 +1,14 @@
 package com.hr.customer.domain.setting.service;
 
-import com.hr.core.global.exception.BusinessException;
-import com.hr.core.global.response.ResponseCode;
+import com.hr.core.global.exception.BadRequestException;
+import com.hr.core.global.exception.DataNotFoundException;
+import com.hr.core.global.exception.DuplicatedException;
 import com.hr.core.data.model.entity.project.ProjectSetting;
+import com.hr.core.data.model.entity.project.Project;
 import com.hr.core.data.model.entity.project.SettingCode;
-import com.hr.customer.data.repository.setting.ProjectSettingRepository;
-import com.hr.customer.data.repository.setting.SettingCodeRepository;
-import com.hr.customer.data.repository.project.ProjectRepository;
+import com.hr.core.data.repository.setting.ProjectSettingRepository;
+import com.hr.core.data.repository.setting.SettingCodeRepository;
+import com.hr.core.data.repository.project.ProjectRepository;
 import com.hr.customer.domain.setting.dto.request.ProjectSettingRequest;
 import com.hr.customer.domain.setting.dto.request.ProjectSettingUpdateRequest;
 import com.hr.customer.domain.setting.dto.response.ProjectSettingResponse;
@@ -28,7 +30,7 @@ public class ProjectSettingService {
     private final SettingValueEncryptor settingValueEncryptor;
 
     /**
-     * 검색 조건에 맞는 목록을 조회한다.
+     * 프로젝트 설정 목록 조회
      */
     @Transactional(readOnly = true)
     public List<ProjectSettingResponse> projectSettings(Long projectId, String environmentType, String settingGroupCode, Boolean useYn) {
@@ -37,16 +39,16 @@ public class ProjectSettingService {
     }
 
     /**
-     * 식별자로 상세 정보를 조회한다.
+     * 프로젝트 설정 조회
      */
     @Transactional(readOnly = true)
     public ProjectSettingResponse projectSetting(Long id, Long projectId) {
         // 없는 설정값의 상세 조회는 404로 처리한다.
-        ProjectSetting projectSetting = projectSettingRepository.findById(id).orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+        ProjectSetting projectSetting = projectSettingRepository.findById(id).orElseThrow(DataNotFoundException::new);
 
         // 상위 리소스에 속한 행만 반환한다.
-        if (!projectSetting.getProjectId().equals(projectId)) {
-            throw new BusinessException(ResponseCode.DATA_NOT_FOUND);
+        if (!projectSetting.getProject().getId().equals(projectId)) {
+            throw new DataNotFoundException();
         }
 
         // 응답에는 암호화된 실제 값을 노출하지 않는다.
@@ -54,12 +56,13 @@ public class ProjectSettingService {
     }
 
     /**
-     * 새 정보를 등록한다.
+     * 프로젝트 설정 등록
      */
     @Transactional
     public void register(Long projectId, ProjectSettingRequest request) {
         // 활성 프로젝트와 설정 항목을 확인하고 중복 조합을 막는다.
-        validateProject(projectId);
+        Project project = projectRepository.findById(projectId).filter(Project::getUseYn)
+                .orElseThrow(() -> new BadRequestException("사용 가능한 프로젝트 없음"));
 
         // 사용 중인 설정 항목만 프로젝트에 연결한다.
         SettingCode code = code(request.getSettingCodeId());
@@ -73,8 +76,8 @@ public class ProjectSettingService {
 
         // 검증된 프로젝트 설정만 새 Entity로 만든다.
         ProjectSetting projectSetting = ProjectSetting.builder()
-                .projectId(projectId)
-                .settingCodeId(request.getSettingCodeId())
+                .project(project)
+                .settingCode(code)
                 .environmentType(request.getEnvironmentType())
                 .settingGroupCode(request.getSettingGroupCode())
                 .settingValue(value)
@@ -85,16 +88,16 @@ public class ProjectSettingService {
     }
 
     /**
-     * 기존 정보를 수정한다.
+     * 프로젝트 설정 수정
      */
     @Transactional
     public void update(Long id, Long projectId, ProjectSettingUpdateRequest request) {
         // 없는 설정값의 수정 요청은 거부한다.
-        ProjectSetting projectSetting = projectSettingRepository.findById(id).orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+        ProjectSetting projectSetting = projectSettingRepository.findById(id).orElseThrow(DataNotFoundException::new);
 
         // URL의 프로젝트에 속하지 않는 설정값은 변경하지 않는다.
-        if (!projectSetting.getProjectId().equals(projectId)) {
-            throw new BusinessException(ResponseCode.DATA_NOT_FOUND);
+        if (!projectSetting.getProject().getId().equals(projectId)) {
+            throw new DataNotFoundException();
         }
 
         // 수정 후 연결할 설정 항목도 사용 가능해야 한다.
@@ -105,25 +108,25 @@ public class ProjectSettingService {
                 request.getSettingCodeId(), projectSetting);
 
         // 비밀값 입력을 생략하면 기존 암호문을 유지한다.
-        String value = code.isEncryptYn() && request.getSettingValue() == null
+        String value = code.getEncryptYn() && request.getSettingValue() == null
                 ? projectSetting.getSettingValue() : value(code, request.getSettingValue());
 
         // 소속 프로젝트는 유지하고 검증된 설정 내용만 갱신한다.
-        projectSetting.update(projectSetting.getProjectId(), request.getSettingCodeId(), request.getEnvironmentType(),
+        projectSetting.update(projectSetting.getProject(), code, request.getEnvironmentType(),
                 request.getSettingGroupCode(), value);
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 프로젝트 설정 사용 여부 변경
      */
     @Transactional
     public void use(Long id, Long projectId, boolean useYn) {
         // 없는 설정값의 사용 상태는 변경할 수 없다.
-        ProjectSetting projectSetting = projectSettingRepository.findById(id).orElseThrow(() -> new BusinessException(ResponseCode.DATA_NOT_FOUND));
+        ProjectSetting projectSetting = projectSettingRepository.findById(id).orElseThrow(DataNotFoundException::new);
 
         // 다른 프로젝트의 설정값을 URL만 바꿔 수정하지 못하게 한다.
-        if (!projectSetting.getProjectId().equals(projectId)) {
-            throw new BusinessException(ResponseCode.DATA_NOT_FOUND);
+        if (!projectSetting.getProject().getId().equals(projectId)) {
+            throw new DataNotFoundException();
         }
 
         // 물리 삭제 대신 사용 상태를 변경한다.
@@ -131,61 +134,51 @@ public class ProjectSettingService {
     }
 
     /**
-     * 설정을 저장할 수 있는 프로젝트인지 확인한다.
-     */
-    private void validateProject(Long projectId) {
-        // 중지된 프로젝트에는 설정을 추가하지 않는다.
-        if (projectRepository.findById(projectId).filter(project -> project.isUseYn()).isEmpty()) {
-            throw new BusinessException(ResponseCode.BAD_REQUEST, "사용 가능한 프로젝트 없음");
-        }
-    }
-
-    /**
-     * 사용 가능한 설정 항목만 연결한다.
+     * 설정 코드 조회
      */
     private SettingCode code(Long settingCodeId) {
         // 비활성 항목이나 없는 항목은 설정 대상으로 사용하지 않는다.
-        return settingCodeRepository.findById(settingCodeId).filter(SettingCode::isUseYn)
-                .orElseThrow(() -> new BusinessException(ResponseCode.BAD_REQUEST, "사용 가능한 설정 항목 없음"));
+        return settingCodeRepository.findById(settingCodeId).filter(SettingCode::getUseYn)
+                .orElseThrow(() -> new BadRequestException("사용 가능한 설정 항목 없음"));
     }
 
     /**
-     * 환경과 설정 그룹·항목 조합의 중복을 검사한다.
+     * 프로젝트 설정 중복 검증
      */
     private void validateSelection(Long projectId, String environment, String group, Long codeId,
                                    ProjectSetting current) {
         // 저장 가능한 환경값을 제한해 환경별 설정을 구분한다.
         if (!"COMMON".equals(environment) && !"DEV".equals(environment) && !"PROD".equals(environment)) {
-            throw new BusinessException(ResponseCode.BAD_REQUEST, "지원하지 않는 환경 유형");
+            throw new BadRequestException("지원하지 않는 환경 유형");
         }
 
         // 현재 행의 조합이 그대로인 수정은 중복이 아니다.
         if (current != null && current.getEnvironmentType().equals(environment)
-                && current.getSettingGroupCode().equals(group) && current.getSettingCodeId().equals(codeId)) {
+                && current.getSettingGroupCode().equals(group) && current.getSettingCode().getId().equals(codeId)) {
             return;
         }
 
         // 같은 프로젝트에서 환경·그룹·항목 조합을 중복 저장하지 않는다.
-        if (projectSettingRepository.existsByProjectIdAndEnvironmentTypeAndSettingGroupCodeAndSettingCodeId(
+        if (projectSettingRepository.existsByProject_IdAndEnvironmentTypeAndSettingGroupCodeAndSettingCode_Id(
                 projectId, environment, group, codeId)) {
-            throw new BusinessException(ResponseCode.CONFLICT, "중복 프로젝트 설정");
+            throw new DuplicatedException("중복 프로젝트 설정");
         }
     }
 
     /**
-     * 필수값을 확인하고 비밀값만 암호화한다.
+     * 프로젝트 설정값 확정
      */
     private String value(SettingCode code, String input) {
         // 값이 생략되면 설정 항목에 정의한 기본값을 사용한다.
         String effective = input == null ? code.getDefaultValue() : input;
 
         // 필수 항목의 빈 값은 저장하지 않는다.
-        if (code.isRequiredYn() && (effective == null || effective.isBlank())) {
-            throw new BusinessException(ResponseCode.BAD_REQUEST, "필수 설정값 누락");
+        if (code.getRequiredYn() && (effective == null || effective.isBlank())) {
+            throw new BadRequestException("필수 설정값 누락");
         }
 
         // 암호화 항목만 저장 전에 암호문으로 바꾼다.
-        if (effective != null && code.isEncryptYn()) {
+        if (effective != null && code.getEncryptYn()) {
             return settingValueEncryptor.encrypt(effective);
         }
 
@@ -193,11 +186,10 @@ public class ProjectSettingService {
     }
 
     /**
-     * 항목의 암호화 여부를 확인해 응답의 비밀값을 마스킹한다.
+     * 보안 설정값 응답 변환
      */
     private ProjectSettingResponse maskedResponse(ProjectSetting projectSetting) {
         // 암호화 여부에 따라 DTO가 실제 값 또는 마스킹 값을 선택한다.
-        return ProjectSettingResponse.from(projectSetting, settingCodeRepository.findById(projectSetting.getSettingCodeId())
-                .map(SettingCode::isEncryptYn).orElse(false));
+        return ProjectSettingResponse.from(projectSetting, projectSetting.getSettingCode().getEncryptYn());
     }
 }

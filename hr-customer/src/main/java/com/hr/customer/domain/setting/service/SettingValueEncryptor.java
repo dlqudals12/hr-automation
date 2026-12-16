@@ -1,7 +1,6 @@
 package com.hr.customer.domain.setting.service;
 
-import com.hr.core.global.exception.BusinessException;
-import com.hr.core.global.response.ResponseCode;
+import com.hr.core.global.exception.ServiceUnavailableException;
 import com.hr.customer.global.properties.SettingSecretProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -24,7 +23,7 @@ public class SettingValueEncryptor {
     private final SecureRandom secureRandom = new SecureRandom();
 
     /**
-     * 암호화 키가 준비된 경우에만 비밀값을 저장 가능한 문자열로 변환한다.
+     * 설정값 암호화
      */
     public String encrypt(String plainText) {
         // 비밀키는 설정에서만 읽고 값과 함께 저장하지 않는다.
@@ -32,7 +31,7 @@ public class SettingValueEncryptor {
 
         // 키가 없을 때 평문 저장으로 우회하지 않는다.
         if (keyBase64 == null || keyBase64.isBlank()) {
-            throw new BusinessException(ResponseCode.SERVICE_UNAVAILABLE, "설정값 암호화 키가 없음");
+            throw new ServiceUnavailableException("설정값 암호화 키가 없음");
         }
 
         try {
@@ -61,7 +60,7 @@ public class SettingValueEncryptor {
             return "enc:v1:" + Base64.getEncoder().encodeToString(payload);
         } catch (Exception exception) {
             // 키나 암호화 설정이 잘못돼도 비밀 원문은 오류 메시지에 포함하지 않는다.
-            throw new BusinessException(ResponseCode.SERVICE_UNAVAILABLE, "설정값 암호화 실패");
+            throw new ServiceUnavailableException("설정값 암호화 실패");
         }
     }
 }

@@ -19,6 +19,9 @@ public class CommonResponse {
     @Schema(description = "처리 결과 안내 문구")
     private final String message;
 
+    /**
+     * 공통 응답 생성
+     */
     public CommonResponse(int status, String code, String message) {
         this.status = status;
         this.code = code;

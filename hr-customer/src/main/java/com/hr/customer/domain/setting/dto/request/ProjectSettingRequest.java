@@ -12,6 +12,10 @@ import lombok.Getter;
 public class ProjectSettingRequest {
 
     @NotNull
+    @Schema(description = "소속 프로젝트 ID")
+    private Long projectId;
+
+    @NotNull
     @Schema(description = "설정 항목 식별자")
     private Long settingCodeId;
 

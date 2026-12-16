@@ -1,6 +1,11 @@
 import { prototypeInitialState } from '../interfaces/prototype.js'
 
 const storageKey = 'hr-prototype-preview-v3'
+const inquiryStatus = value => ['ANALYZING', 'ANALYZED', 'RESOLVING', 'VERIFYING', 'RESOLVED', 'ON_HOLD'].includes(value)
+  ? 'IN_PROGRESS' : value
+const inquiryHistory = history => (history || []).map(entry => ({ ...entry,
+  previousStatus: entry.previousStatus ? inquiryStatus(entry.previousStatus) : null,
+  inquiryStatus: inquiryStatus(entry.inquiryStatus) }))
 
 /** 프로토타입 전용 저장소. 실제 API와 인증을 호출하지 않는다. */
 export function loadPrototype() {
@@ -13,17 +18,40 @@ export function loadPrototype() {
     if (sampleCustomer?.code === 'HB') sampleCustomer.code = 'OO'
     if (sampleCustomer?.externalId === 'ITSM-HB') sampleCustomer.externalId = 'ITSM-OO'
     if (!renamed) return prototypeInitialState
+    const workResults = { ...prototypeInitialState.workResults, ...renamed.workResults }
+    Object.entries(renamed.results || {}).forEach(([inquiryId, result]) => {
+      const runs = renamed.executionRuns?.[inquiryId] || prototypeInitialState.executionRuns?.[inquiryId] || []
+      const lastRun = runs.at(-1)
+      if (lastRun && !renamed.workResults?.[inquiryId]?.[lastRun.id]) {
+        workResults[inquiryId] = { ...workResults[inquiryId], [lastRun.id]: result }
+      }
+    })
     // 이전 브라우저 저장값에 없는 새 화면 항목만 기본 예시로 채운다.
     return { ...prototypeInitialState, ...renamed,
       inquiries: (renamed.inquiries || prototypeInitialState.inquiries).map(item => {
         const sample = prototypeInitialState.inquiries.find(value => value.id === item.id)
-        return { ...item, categoryId: item.categoryId || sample?.categoryId,
-          history: item.id === '1003' && (item.history || []).length < 3 ? sample.history : item.history }
+        const oldSampleCompletion = item.id === '1003' && (
+          (item.inquiryStatus === 'COMPLETED' && item.repliedAt === '2026-12-08 12:05'
+            && item.history?.some(entry => entry.action === '답변 완료' && entry.changedAt === '2026-12-08 12:05'))
+          || (item.inquiryStatus === 'RESOLVED' && !item.repliedAt && item.statusChangedAt === '2026-12-08 12:02'
+            && item.history?.some(entry => entry.action === '재실행 완료' && entry.changedAt === '2026-12-08 12:02')))
+        if (oldSampleCompletion) return { ...item, categoryId: item.categoryId || sample?.categoryId,
+          inquiryStatus: 'IN_PROGRESS', repliedAt: null, statusChangedAt: '2026-12-08 12:02',
+          history: inquiryHistory(item.history.filter(entry => !(entry.action === '답변 완료' && entry.changedAt === '2026-12-08 12:05')))
+            .map(entry => entry.action === '재실행 완료' && entry.changedAt === '2026-12-08 12:02'
+              ? { ...entry, inquiryStatus: 'IN_PROGRESS' } : entry) }
+
+        return { ...item, inquiryStatus: inquiryStatus(item.inquiryStatus), categoryId: item.categoryId || sample?.categoryId,
+          repliedAt: item.repliedAt || item.history?.find(entry => entry.action === '답변 완료')?.changedAt || null,
+          history: inquiryHistory(item.history) }
       }),
       reports: { ...prototypeInitialState.reports, ...renamed.reports },
       results: { ...prototypeInitialState.results, ...renamed.results },
+      workResults,
+      workDrafts: { ...prototypeInitialState.workDrafts, ...renamed.workDrafts },
+      executionRuns: { ...prototypeInitialState.executionRuns, ...renamed.executionRuns },
       prompts: { ...prototypeInitialState.prompts, ...renamed.prompts },
-      globalConditions: { ...prototypeInitialState.globalConditions, ...renamed.globalConditions },
+      globalConditions: prototypeInitialState.globalConditions,
       inquiryConditions: Object.fromEntries((renamed.inquiries || prototypeInitialState.inquiries).map(item =>
         [item.id, { ...prototypeInitialState.globalConditions, ...renamed.inquiryConditions?.[item.id],
           instructions: renamed.inquiryConditions?.[item.id]?.instructions || '' }])),

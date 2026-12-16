@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "categoryId": {
+      "type": ["integer", "null"],
+      "description": "제공된 카테고리 중 가장 적합한 ID. 적합한 항목이 없으면 null"
+    }
+  },
+  "required": ["categoryId"],
+  "additionalProperties": false
+}

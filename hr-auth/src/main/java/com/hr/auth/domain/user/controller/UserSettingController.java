@@ -5,6 +5,8 @@ import com.hr.auth.domain.user.dto.request.SettingRequest;
 import com.hr.auth.domain.user.dto.response.SettingResponse;
 import com.hr.auth.domain.user.service.UserSettingService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,10 +28,10 @@ public class UserSettingController {
     private final UserSettingService userSettingService;
 
     /**
-     * 로그인 사용자의 설정을 조회한다.
+     * 사용자 설정 조회
      */
     @Operation(summary = "로그인 사용자의 설정을 조회한다.")
-    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = SettingResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping
     public SuccessResponse<SettingResponse> setting(Authentication authentication) {
@@ -37,7 +39,7 @@ public class UserSettingController {
     }
 
     /**
-     * 로그인 사용자 자신의 설정만 저장한다.
+     * 사용자 설정 수정
      */
     @Operation(summary = "로그인 사용자 자신의 설정만 저장한다.")
     @ApiResponse(responseCode = "200", description = "OK")

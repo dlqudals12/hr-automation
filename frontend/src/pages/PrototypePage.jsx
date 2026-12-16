@@ -1,6 +1,7 @@
 import React from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { PrototypeProvider } from '../state/PrototypeContext.jsx'
+import { PrototypeChatDialogProvider } from '../state/PrototypeChatDialogContext.jsx'
 import PrototypeShell from '../layout/PrototypeShell.jsx'
 import PrototypeDashboard from './prototype/PrototypeDashboard.jsx'
 import PrototypeInquiryList from './prototype/PrototypeInquiryList.jsx'
@@ -20,6 +21,7 @@ function PrototypeContent() {
   if (first === 'chat') return <PrototypeChat key={second || 'general'} roomId={second || 'general'} />
   if (first === 'login') return <PrototypeSystem category="login" />
   if (first === 'integrations') return <Navigate to="/prototype/manage/projects" replace />
+  if (first === 'ai' && second === 'conditions') return <Navigate to="/prototype/ai/agents" replace />
 
   let page = <PrototypeDashboard />
   if (first === 'inquiries') {
@@ -40,5 +42,5 @@ function PrototypeContent() {
 }
 
 export default function PrototypePage() {
-  return <PrototypeProvider><PrototypeContent /></PrototypeProvider>
+  return <PrototypeProvider><PrototypeChatDialogProvider><PrototypeContent /></PrototypeChatDialogProvider></PrototypeProvider>
 }

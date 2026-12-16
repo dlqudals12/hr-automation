@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS `USER`
 (
     ID           BIGINT       NOT NULL COMMENT '사용자 TSID',
     TEAM_ID      BIGINT       NOT NULL COMMENT '소속 팀 ID',
-    GROUP_ID     BIGINT       NULL     COMMENT '소속 그룹 ID',
+    TEAM_GROUP_ID     BIGINT       NULL     COMMENT '소속 그룹 ID',
     LOGIN_ID     VARCHAR(100) NOT NULL COMMENT '로그인 ID',
     PASSWORD     VARCHAR(255) NOT NULL COMMENT '비밀번호 해시',
     USER_NAME    VARCHAR(100) NOT NULL COMMENT '사용자명',
@@ -75,13 +75,13 @@ CREATE TABLE IF NOT EXISTS `USER`
     UNIQUE KEY UK_USER_LOGIN_ID (LOGIN_ID),
 
     KEY IDX_USER_TEAM_ID (TEAM_ID),
-    KEY IDX_USER_GROUP_ID (GROUP_ID),
+    KEY IDX_USER_TEAM_GROUP_ID (TEAM_GROUP_ID),
 
     CONSTRAINT FK_USER_TEAM
         FOREIGN KEY (TEAM_ID) REFERENCES TEAM (ID),
 
     CONSTRAINT FK_USER_TEAM_GROUP
-        FOREIGN KEY (GROUP_ID) REFERENCES TEAM_GROUP (ID)
+        FOREIGN KEY (TEAM_GROUP_ID) REFERENCES TEAM_GROUP (ID)
 )
 ENGINE = InnoDB
 DEFAULT CHARSET = utf8mb4
@@ -157,7 +157,7 @@ COMMENT = '고객사 담당자 관리';
 --
 -- CUSTOMER_ID         : 고객사
 -- CUSTOMER_MANAGER_ID : 고객사 측 대표 담당자
--- GROUP_ID            : 내부 담당 그룹
+-- TEAM_GROUP_ID            : 내부 담당 그룹
 -- USER_ID             : 내부 주담당자
 -- ============================================================
 CREATE TABLE IF NOT EXISTS PROJECT
@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS PROJECT
     ID                  BIGINT       NOT NULL COMMENT '프로젝트 ID',
     CUSTOMER_ID         BIGINT       NOT NULL COMMENT '고객사 ID',
     CUSTOMER_MANAGER_ID BIGINT       NULL     COMMENT '고객사 측 대표 담당자 ID',
-    GROUP_ID            BIGINT       NOT NULL COMMENT '내부 담당 그룹 ID',
+    TEAM_GROUP_ID            BIGINT       NOT NULL COMMENT '내부 담당 그룹 ID',
     USER_ID             BIGINT       NOT NULL COMMENT '내부 주담당자 ID',
     PROJECT_CODE        VARCHAR(100) NULL     COMMENT '프로젝트 코드',
     PROJECT_NAME        VARCHAR(200) NOT NULL COMMENT '프로젝트명',
@@ -182,7 +182,7 @@ CREATE TABLE IF NOT EXISTS PROJECT
         (CUSTOMER_ID, PROJECT_CODE),
 
     KEY IDX_PROJECT_CUSTOMER_MANAGER_ID (CUSTOMER_MANAGER_ID),
-    KEY IDX_PROJECT_GROUP_ID (GROUP_ID),
+    KEY IDX_PROJECT_TEAM_GROUP_ID (TEAM_GROUP_ID),
     KEY IDX_PROJECT_USER_ID (USER_ID),
 
     CONSTRAINT FK_PROJECT_CUSTOMER
@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS PROJECT
         FOREIGN KEY (CUSTOMER_MANAGER_ID) REFERENCES CUSTOMER_MANAGER (ID),
 
     CONSTRAINT FK_PROJECT_TEAM_GROUP
-        FOREIGN KEY (GROUP_ID) REFERENCES TEAM_GROUP (ID),
+        FOREIGN KEY (TEAM_GROUP_ID) REFERENCES TEAM_GROUP (ID),
 
     CONSTRAINT FK_PROJECT_USER
         FOREIGN KEY (USER_ID) REFERENCES `USER` (ID)
@@ -302,3 +302,914 @@ ENGINE = InnoDB
 DEFAULT CHARSET = utf8mb4
 COLLATE = utf8mb4_unicode_ci
 COMMENT = '사용자별 화면 및 AI 기본 설정';
+
+-- ============================================================
+-- INQUIRY : 문의 업무 테이블 (hr-inquiry-v5.sql 기준)
+-- ============================================================
+-- 선행 테이블: USER, PROJECT, CUSTOMER_MANAGER
+-- FILE 테이블은 아직 없으므로 FILE_ID 외래 키는 파일 스키마 확정 후 추가
+-- 신규 생성용 DDL: 기존 테이블 변경은 별도 ALTER 필요
+-- AI 대화 및 분석 이력 테이블은 hr-ai에서 별도 관리
+-- 이력 테이블 및 AI 메시지 참조에는 물리 FK를 설정하지 않음
+
+CREATE TABLE IF NOT EXISTS INQUIRY_CATEGORY (
+    ID              BIGINT          NOT NULL COMMENT '문의 카테고리 ID',
+    PARENT_INQUIRY_CATEGORY_ID       BIGINT          NULL COMMENT '상위 카테고리 ID',
+    `LEVEL`           INT             NOT NULL DEFAULT 1 COMMENT '카테고리 계층 레벨',
+    CATEGORY_CODE   VARCHAR(100)    NOT NULL COMMENT '카테고리 코드',
+    CATEGORY_NAME   VARCHAR(200)    NOT NULL COMMENT '카테고리명',
+    DESCRIPTION     VARCHAR(500)    NULL COMMENT '카테고리 설명',
+    SORT_ORDER      INT             NOT NULL DEFAULT 0 COMMENT '동일 계층 내 정렬 순서',
+    USE_YN          BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY      VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT      DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY      VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT      DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_INQUIRY_CATEGORY
+        PRIMARY KEY (ID),
+
+    CONSTRAINT UK_INQUIRY_CATEGORY_CODE
+        UNIQUE (CATEGORY_CODE),
+
+    CONSTRAINT FK_INQUIRY_CATEGORY_PARENT
+        FOREIGN KEY (PARENT_INQUIRY_CATEGORY_ID)
+        REFERENCES INQUIRY_CATEGORY (ID),
+
+    INDEX IDX_INQUIRY_CATEGORY_PARENT (PARENT_INQUIRY_CATEGORY_ID),
+    INDEX IDX_INQUIRY_CATEGORY_LEVEL (`LEVEL`)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 카테고리 관리';
+
+
+CREATE TABLE IF NOT EXISTS INQUIRY (
+    ID                      BIGINT          NOT NULL COMMENT '문의 ID',
+    PROJECT_ID              BIGINT          NOT NULL COMMENT '프로젝트 ID',
+    CUSTOMER_MANAGER_ID     BIGINT          NULL COMMENT '고객사 문의 담당자 ID',
+    INQUIRY_CATEGORY_ID             BIGINT          NULL COMMENT '문의 카테고리 ID',
+    USER_ID             BIGINT          NULL COMMENT '내부 문의 처리 담당자 ID',
+    EXTERNAL_COMMUNITY_ID   VARCHAR(125)    NULL COMMENT '외부 시스템 커뮤니티 식별자',
+    TITLE                   VARCHAR(125)    NOT NULL COMMENT '문의 제목',
+    CONTENT                 LONGTEXT        NOT NULL COMMENT '문의 내용',
+    STATUS                  VARCHAR(30)     NOT NULL COMMENT '문의 상태: RECEIVED(접수 대기), IN_PROGRESS(처리 중), REJECTED(반려), COMPLETED(답변 완료)',
+    REPLY_CONTENT           LONGTEXT        NULL COMMENT '최종 답변 내용',
+    REPLY_USER_ID           BIGINT          NULL COMMENT '최종 답변 작성자 ID',
+    REPLIED_AT              DATETIME(6)     NULL COMMENT '최종 답변 일시',
+    COMPLETED_AT            DATETIME(6)     NULL COMMENT '문의 처리 완료 일시',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_INQUIRY
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_INQUIRY_PROJECT
+        FOREIGN KEY (PROJECT_ID)
+        REFERENCES PROJECT (ID),
+
+    CONSTRAINT FK_INQUIRY_CUSTOMER_MANAGER
+        FOREIGN KEY (CUSTOMER_MANAGER_ID)
+        REFERENCES CUSTOMER_MANAGER (ID),
+
+    CONSTRAINT FK_INQUIRY_CATEGORY
+        FOREIGN KEY (INQUIRY_CATEGORY_ID)
+        REFERENCES INQUIRY_CATEGORY (ID),
+
+    CONSTRAINT FK_INQUIRY_USER
+        FOREIGN KEY (USER_ID)
+        REFERENCES `USER` (ID),
+
+    CONSTRAINT FK_INQUIRY_REPLY_USER
+        FOREIGN KEY (REPLY_USER_ID)
+        REFERENCES `USER` (ID),
+
+    INDEX IDX_INQUIRY_PROJECT_STATUS (PROJECT_ID, STATUS),
+    INDEX IDX_INQUIRY_USER_STATUS (USER_ID, STATUS),
+    INDEX IDX_INQUIRY_CATEGORY (INQUIRY_CATEGORY_ID),
+    INDEX IDX_INQUIRY_EXTERNAL_COMMUNITY (EXTERNAL_COMMUNITY_ID),
+    INDEX IDX_INQUIRY_CREATED_AT (CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 기본정보 및 처리 상태 관리';
+
+
+CREATE TABLE IF NOT EXISTS INQUIRY_HISTORY (
+    ID              BIGINT          NOT NULL COMMENT '문의 이력 ID',
+    INQUIRY_ID      BIGINT          NOT NULL COMMENT '문의 ID',
+    PROJECT_ID      BIGINT          NOT NULL COMMENT '프로젝트 ID',
+    CUSTOMER_MANAGER_ID BIGINT      NULL COMMENT '고객사 문의 담당자 ID',
+    INQUIRY_CATEGORY_ID BIGINT      NULL COMMENT '문의 카테고리 ID',
+    USER_ID         BIGINT          NULL COMMENT '내부 문의 처리 담당자 ID',
+    EXTERNAL_COMMUNITY_ID VARCHAR(125) NULL COMMENT '외부 시스템 커뮤니티 식별자',
+    TITLE           VARCHAR(125)    NOT NULL COMMENT '문의 제목',
+    CONTENT         LONGTEXT        NOT NULL COMMENT '문의 내용',
+    STATUS          VARCHAR(30)     NOT NULL COMMENT '문의 상태: RECEIVED(접수 대기), IN_PROGRESS(처리 중), REJECTED(반려), COMPLETED(답변 완료)',
+    REPLY_CONTENT   LONGTEXT        NULL COMMENT '최종 답변 내용',
+    REPLY_USER_ID   BIGINT          NULL COMMENT '최종 답변 작성자 ID',
+    REPLIED_AT      DATETIME(6)     NULL COMMENT '최종 답변 일시',
+    COMPLETED_AT    DATETIME(6)     NULL COMMENT '문의 처리 완료 일시',
+    USE_YN          BOOLEAN         NOT NULL COMMENT '문의 사용 여부',
+    INQUIRY_PROCESSOR_ID BIGINT     NULL COMMENT '문의 처리 작업 ID',
+    HISTORY_TYPE    VARCHAR(50)     NOT NULL COMMENT '문의 이력 유형',
+    DESCRIPTION     TEXT            NOT NULL COMMENT '문의 이력 상세 내용',
+    CREATED_BY      VARCHAR(255)    NOT NULL COMMENT '이력 등록자 로그인 ID',
+    CREATED_AT      DATETIME(6)     NOT NULL COMMENT '이력 등록 일시',
+
+    CONSTRAINT PK_INQUIRY_HISTORY
+        PRIMARY KEY (ID),
+
+    INDEX IDX_INQUIRY_HISTORY_INQUIRY
+        (INQUIRY_ID, CREATED_AT),
+
+    INDEX IDX_INQUIRY_HISTORY_PROCESSOR
+        (INQUIRY_PROCESSOR_ID, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 처리 과정 및 변경 이력 관리';
+
+
+CREATE TABLE IF NOT EXISTS INQUIRY_ATTACHMENT (
+    ID              BIGINT          NOT NULL COMMENT '문의 첨부파일 ID',
+    INQUIRY_ID      BIGINT          NOT NULL COMMENT '문의 ID',
+    FILE_ID         BIGINT          NOT NULL COMMENT '첨부파일 ID',
+    SORT_ORDER      INT             NOT NULL DEFAULT 0 COMMENT '첨부파일 정렬 순서',
+    USE_YN          BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY      VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT      DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY      VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT      DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_INQUIRY_ATTACHMENT
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_INQUIRY_ATTACHMENT_INQUIRY
+        FOREIGN KEY (INQUIRY_ID)
+        REFERENCES INQUIRY (ID),
+
+    INDEX IDX_INQUIRY_ATTACHMENT_INQUIRY
+        (INQUIRY_ID, SORT_ORDER)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 첨부파일 관리';
+
+
+CREATE TABLE IF NOT EXISTS COMMUNITY_HISTORY (
+    ID                      BIGINT          NOT NULL COMMENT '커뮤니티 메시지 ID',
+    INQUIRY_ID              BIGINT          NOT NULL COMMENT '문의 ID',
+    EXTERNAL_MESSAGE_ID     VARCHAR(125)    NULL COMMENT '외부 시스템 메시지 식별자',
+    SENDER_TYPE             VARCHAR(30)     NOT NULL COMMENT '메시지 발신자 유형',
+    USER_ID                 BIGINT          NULL COMMENT '내부 메시지 작성자 ID',
+    CUSTOMER_MANAGER_ID     BIGINT          NULL COMMENT '고객사 메시지 작성자 ID',
+    CONTENT                 LONGTEXT        NOT NULL COMMENT '메시지 내용',
+    SEND_STATUS             VARCHAR(30)     NULL COMMENT '외부 메시지 전송 상태',
+    ERROR_MESSAGE           TEXT            NULL COMMENT '마지막 메시지 전송 실패 사유',
+    SENT_AT                 DATETIME(6)     NULL COMMENT '메시지 전송 성공 일시',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_COMMUNITY_HISTORY
+        PRIMARY KEY (ID),
+
+    INDEX IDX_COMMUNITY_HISTORY_INQUIRY
+        (INQUIRY_ID, CREATED_AT),
+
+    INDEX IDX_COMMUNITY_HISTORY_SEND_STATUS
+        (SEND_STATUS, CREATED_AT),
+
+    INDEX IDX_COMMUNITY_HISTORY_EXTERNAL_MESSAGE
+        (EXTERNAL_MESSAGE_ID)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 커뮤니티 메시지 및 전송 상태 관리';
+
+
+CREATE TABLE IF NOT EXISTS COMMUNITY_ATTACHMENT (
+    ID                      BIGINT          NOT NULL COMMENT '커뮤니티 첨부파일 ID',
+    COMMUNITY_HISTORY_ID    BIGINT          NOT NULL COMMENT '커뮤니티 메시지 ID',
+    FILE_ID                 BIGINT          NOT NULL COMMENT '첨부파일 ID',
+    SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '첨부파일 정렬 순서',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_COMMUNITY_ATTACHMENT
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_COMMUNITY_ATTACHMENT_HISTORY
+        FOREIGN KEY (COMMUNITY_HISTORY_ID)
+        REFERENCES COMMUNITY_HISTORY (ID),
+
+    INDEX IDX_COMMUNITY_ATTACHMENT_HISTORY
+        (COMMUNITY_HISTORY_ID, SORT_ORDER)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '커뮤니티 메시지 첨부파일 관리';
+
+
+CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR (
+    ID                      BIGINT          NOT NULL COMMENT '문의 처리 작업 ID',
+    INQUIRY_ID              BIGINT          NOT NULL COMMENT '문의 ID',
+    USER_ID                 BIGINT          NOT NULL COMMENT '작업 수행 담당자 ID',
+    WORK_NO                 INT             NOT NULL COMMENT '문의 작업 차수',
+    `STATUS`                  VARCHAR(30)     NOT NULL COMMENT '작업 차수 상태: ANALYZING(분석 중), READY(실행 준비), RUNNING(실행 중), COMPLETED(작업 완료), FAILED(작업 실패)',
+    CONDITIONS              JSON            NULL COMMENT '작업 수행 허용 조건 코드 목록. 예: ["source","verify"]',
+    CONTENT                 TEXT            NULL COMMENT '작업 추가 지시사항',
+    RESULT_CONTENT          MEDIUMTEXT      NULL COMMENT '작업 수행 결과',
+    PUSH_STATUS             VARCHAR(30)     NULL COMMENT 'Git Push 처리 상태',
+    STARTED_AT              DATETIME(6)     NULL COMMENT '작업 시작 일시',
+    COMPLETED_AT            DATETIME(6)     NULL COMMENT '작업 완료 일시',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_INQUIRY_PROCESSOR
+        PRIMARY KEY (ID),
+
+    CONSTRAINT UK_INQUIRY_PROCESSOR_WORK
+        UNIQUE (INQUIRY_ID, WORK_NO),
+
+    CONSTRAINT FK_INQUIRY_PROCESSOR_INQUIRY
+        FOREIGN KEY (INQUIRY_ID)
+        REFERENCES INQUIRY (ID),
+
+    CONSTRAINT FK_INQUIRY_PROCESSOR_USER
+        FOREIGN KEY (USER_ID)
+        REFERENCES `USER` (ID),
+
+    INDEX IDX_INQUIRY_PROCESSOR_STATUS
+        (STATUS, CREATED_AT),
+
+    INDEX IDX_INQUIRY_PROCESSOR_USER
+        (USER_ID, STATUS)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 차수별 작업 조건 및 처리 결과 관리';
+
+
+CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR_TASK (
+    ID                      BIGINT          NOT NULL COMMENT '개별 작업 ID',
+    INQUIRY_PROCESSOR_ID    BIGINT          NOT NULL COMMENT '문의 처리 작업 ID',
+    CONTENT                 TEXT            NOT NULL COMMENT '작업 내용',
+    SELECTED_YN             BOOLEAN         NOT NULL DEFAULT FALSE COMMENT '작업 선택 여부',
+    STATUS                  VARCHAR(30)     NOT NULL DEFAULT 'PENDING' COMMENT '개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행)',
+    SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '작업 정렬 순서',
+    STARTED_AT              DATETIME(6)     NULL COMMENT '작업 수행 시작 일시',
+    COMPLETED_AT            DATETIME(6)     NULL COMMENT '작업 수행 종료 일시',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_INQUIRY_PROCESSOR_TASK
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_INQUIRY_PROCESSOR_TASK
+        FOREIGN KEY (INQUIRY_PROCESSOR_ID)
+        REFERENCES INQUIRY_PROCESSOR (ID),
+
+    INDEX IDX_INQUIRY_PROCESSOR_TASK
+        (INQUIRY_PROCESSOR_ID, SORT_ORDER)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '문의 처리 개별 작업 및 수행 시간 관리';
+
+
+CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR_TASK_HISTORY (
+    ID                          BIGINT          NOT NULL COMMENT '개별 작업 이력 ID',
+    INQUIRY_PROCESSOR_TASK_ID   BIGINT          NOT NULL COMMENT '개별 작업 ID',
+    INQUIRY_PROCESSOR_ID        BIGINT          NOT NULL COMMENT '문의 처리 작업 ID',
+    HISTORY_TYPE                VARCHAR(50)     NOT NULL COMMENT '작업 이력 유형',
+    CONTENT                     TEXT            NOT NULL COMMENT '작업 내용',
+    SELECTED_YN                 BOOLEAN         NOT NULL COMMENT '작업 선택 여부',
+    STATUS                      VARCHAR(30)     NOT NULL COMMENT '개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행)',
+    SORT_ORDER                  INT             NOT NULL COMMENT '작업 정렬 순서',
+    STARTED_AT                  DATETIME(6)     NULL COMMENT '작업 수행 시작 일시',
+    COMPLETED_AT                DATETIME(6)     NULL COMMENT '작업 수행 종료 일시',
+    USE_YN                      BOOLEAN         NOT NULL COMMENT '작업 사용 여부',
+    DESCRIPTION                 TEXT            NULL COMMENT '작업 변경 사유 또는 실패 설명',
+    CREATED_BY                  VARCHAR(255)    NOT NULL COMMENT '이력 등록자 로그인 ID',
+    CREATED_AT                  DATETIME(6)     NOT NULL COMMENT '이력 등록 일시',
+
+    CONSTRAINT PK_INQUIRY_PROCESSOR_TASK_HISTORY
+        PRIMARY KEY (ID),
+
+    INDEX IDX_INQUIRY_PROCESSOR_TASK_HISTORY
+        (INQUIRY_PROCESSOR_TASK_ID, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COMMENT = '개별 작업 상태 변경 및 수행 이력 관리';
+
+
+-- 프로젝트별 Git 저장소 관리.
+CREATE TABLE IF NOT EXISTS GIT_REPOSITORY (
+    ID BIGINT NOT NULL COMMENT 'Git 저장소 ID',
+    PROJECT_ID BIGINT NOT NULL COMMENT '프로젝트 ID',
+    REPOSITORY_NAME VARCHAR(200) NOT NULL COMMENT 'Git 저장소명',
+    REPOSITORY_URL VARCHAR(1000) NOT NULL COMMENT '원격 Git 저장소 주소',
+    LOCAL_PATH VARCHAR(1000) NOT NULL COMMENT '로컬 Git 저장소 경로',
+    DEV_BRANCH VARCHAR(255) NULL COMMENT '개발 환경 브랜치명',
+    PROD_BRANCH VARCHAR(255) NOT NULL COMMENT '운영 환경 브랜치명',
+    CURRENT_BRANCH VARCHAR(255) NULL COMMENT '현재 로컬 브랜치명',
+    LAST_COMMIT_HASH VARCHAR(64) NULL COMMENT '마지막 확인 커밋 해시',
+    SYNC_STATUS VARCHAR(30) NOT NULL DEFAULT 'NOT_CLONED' COMMENT '저장소 동기화 상태',
+    LAST_SYNCED_AT DATETIME(6) NULL COMMENT '마지막 동기화 성공 일시',
+    DESCRIPTION VARCHAR(500) NULL COMMENT '저장소 설명',
+    SORT_ORDER INT NOT NULL DEFAULT 0 COMMENT '정렬 순서',
+    USE_YN BOOLEAN NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY VARCHAR(255) NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT DATETIME(6) NOT NULL COMMENT '등록 일시',
+    UPDATED_BY VARCHAR(255) NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT DATETIME(6) NULL COMMENT '수정 일시',
+    CONSTRAINT PK_GIT_REPOSITORY PRIMARY KEY (ID),
+    CONSTRAINT FK_GIT_REPOSITORY_PROJECT FOREIGN KEY (PROJECT_ID) REFERENCES PROJECT (ID),
+    CONSTRAINT UK_GIT_REPOSITORY_LOCAL_PATH UNIQUE (LOCAL_PATH),
+    INDEX IDX_GIT_REPOSITORY_PROJECT (PROJECT_ID, USE_YN, SORT_ORDER)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci
+  COMMENT = '프로젝트별 Git 저장소 연동 관리';
+
+-- Git 작업 당시의 저장소 설정과 clone 결과를 남긴다.
+CREATE TABLE IF NOT EXISTS GIT_HISTORY (
+    ID BIGINT NOT NULL COMMENT 'Git 작업 이력 ID',
+    PROJECT_ID BIGINT NOT NULL COMMENT '프로젝트 ID',
+    GIT_REPOSITORY_ID BIGINT NOT NULL COMMENT 'Git 저장소 ID',
+    INQUIRY_PROCESSOR_ID BIGINT NULL COMMENT '관련 문의 처리 작업 ID',
+    USER_ID BIGINT NOT NULL COMMENT 'Git 작업 수행자 ID',
+    REPOSITORY_NAME VARCHAR(200) NOT NULL COMMENT '작업 당시 저장소명',
+    REPOSITORY_URL VARCHAR(1000) NOT NULL COMMENT '작업 당시 원격 저장소 주소',
+    LOCAL_PATH VARCHAR(1000) NOT NULL COMMENT '작업 당시 로컬 저장소 경로',
+    DEV_BRANCH VARCHAR(255) NULL COMMENT '작업 당시 개발 환경 브랜치명',
+    PROD_BRANCH VARCHAR(255) NOT NULL COMMENT '작업 당시 운영 환경 브랜치명',
+    ENVIRONMENT_TYPE VARCHAR(30) NULL COMMENT '작업 대상 환경: DEV, PROD',
+    ACTION_TYPE VARCHAR(30) NOT NULL COMMENT 'Git 작업 유형',
+    BEFORE_BRANCH_NAME VARCHAR(255) NULL COMMENT '작업 수행 전 브랜치명',
+    AFTER_BRANCH_NAME VARCHAR(255) NULL COMMENT '작업 수행 후 브랜치명',
+    BEFORE_COMMIT_HASH VARCHAR(64) NULL COMMENT '작업 수행 전 커밋 해시',
+    AFTER_COMMIT_HASH VARCHAR(64) NULL COMMENT '작업 수행 후 커밋 해시',
+    COMMIT_MESSAGE TEXT NULL COMMENT 'Git 커밋 메시지',
+    SUCCESS_YN BOOLEAN NOT NULL COMMENT 'Git 작업 성공 여부',
+    EXIT_CODE INT NULL COMMENT 'Git 프로세스 종료 코드',
+    RESULT_CONTENT LONGTEXT NULL COMMENT 'Git 작업 수행 결과',
+    ERROR_MESSAGE TEXT NULL COMMENT 'Git 작업 실패 오류 메시지',
+    STARTED_AT DATETIME(6) NOT NULL COMMENT 'Git 작업 시작 일시',
+    COMPLETED_AT DATETIME(6) NULL COMMENT 'Git 작업 종료 일시',
+    CREATED_BY VARCHAR(255) NOT NULL COMMENT '이력 등록자 로그인 ID',
+    CREATED_AT DATETIME(6) NOT NULL COMMENT '이력 등록 일시',
+    CONSTRAINT PK_GIT_HISTORY PRIMARY KEY (ID),
+    INDEX IDX_GIT_HISTORY_PROJECT (PROJECT_ID, CREATED_AT),
+    INDEX IDX_GIT_HISTORY_REPOSITORY (GIT_REPOSITORY_ID, CREATED_AT),
+    INDEX IDX_GIT_HISTORY_PROCESSOR (INQUIRY_PROCESSOR_ID, CREATED_AT),
+    INDEX IDX_GIT_HISTORY_USER (USER_ID, CREATED_AT),
+    INDEX IDX_GIT_HISTORY_ENVIRONMENT (GIT_REPOSITORY_ID, ENVIRONMENT_TYPE, CREATED_AT)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'Git 저장소별 작업 수행 및 결과 이력 관리';
+
+-- 기존 GIT_HISTORY 행은 유지하고 새 저장소 스냅샷 컬럼을 추가한다.
+ALTER TABLE GIT_HISTORY
+    ADD COLUMN IF NOT EXISTS GIT_REPOSITORY_ID BIGINT NULL COMMENT 'Git 저장소 ID',
+    ADD COLUMN IF NOT EXISTS REPOSITORY_NAME VARCHAR(200) NULL COMMENT '작업 당시 저장소명',
+    ADD COLUMN IF NOT EXISTS REPOSITORY_URL VARCHAR(1000) NULL COMMENT '작업 당시 원격 저장소 주소',
+    ADD COLUMN IF NOT EXISTS LOCAL_PATH VARCHAR(1000) NULL COMMENT '작업 당시 로컬 저장소 경로',
+    ADD COLUMN IF NOT EXISTS DEV_BRANCH VARCHAR(255) NULL COMMENT '작업 당시 개발 환경 브랜치명',
+    ADD COLUMN IF NOT EXISTS PROD_BRANCH VARCHAR(255) NULL COMMENT '작업 당시 운영 환경 브랜치명',
+    ADD COLUMN IF NOT EXISTS ENVIRONMENT_TYPE VARCHAR(30) NULL COMMENT '작업 대상 환경: DEV, PROD',
+    ADD COLUMN IF NOT EXISTS BEFORE_BRANCH_NAME VARCHAR(255) NULL COMMENT '작업 수행 전 브랜치명',
+    ADD COLUMN IF NOT EXISTS AFTER_BRANCH_NAME VARCHAR(255) NULL COMMENT '작업 수행 후 브랜치명',
+    ADD COLUMN IF NOT EXISTS COMMIT_MESSAGE TEXT NULL COMMENT 'Git 커밋 메시지',
+    ADD COLUMN IF NOT EXISTS EXIT_CODE INT NULL COMMENT 'Git 프로세스 종료 코드',
+    ADD COLUMN IF NOT EXISTS RESULT_CONTENT LONGTEXT NULL COMMENT 'Git 작업 수행 결과';
+
+-- ============================================================
+-- AGENT_ACCOUNT : 사용자별 AI 계정 관리
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_ACCOUNT (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 계정 ID',
+    USER_ID                 BIGINT          NOT NULL COMMENT '계정 소유 사용자 ID',
+    AGENT_TYPE              VARCHAR(30)     NOT NULL COMMENT 'AI 에이전트 유형: CODEX, CLAUDE_CODE',
+    ACCOUNT_NAME            VARCHAR(125)    NOT NULL COMMENT '계정 표시명',
+    ACCOUNT_EMAIL           VARCHAR(255)    NULL COMMENT '인증 계정 이메일',
+    ACCOUNT_PATH            VARCHAR(500)    NOT NULL COMMENT '계정별 인증 데이터 저장 경로',
+    AUTH_TYPE               VARCHAR(30)     NULL COMMENT '계정 인증 방식',
+    AUTH_STATUS             VARCHAR(30)     NOT NULL DEFAULT 'UNAUTHENTICATED' COMMENT '계정 인증 상태',
+    AUTHENTICATED_AT        DATETIME(6)     NULL COMMENT '인증 완료 일시',
+    AUTH_CHECKED_AT         DATETIME(6)     NULL COMMENT '마지막 인증 상태 확인 일시',
+    ACCESS_TOKEN            LONGTEXT        NULL COMMENT '암호화한 접근 토큰',
+    ACCESS_TOKEN_AT         DATETIME(6)     NULL COMMENT '접근 토큰 기록 일시',
+    REFRESH_TOKEN           LONGTEXT        NULL COMMENT '암호화한 갱신 토큰',
+    REFRESH_TOKEN_AT        DATETIME(6)     NULL COMMENT '갱신 토큰 기록 일시',
+    PRIMARY_USED_PERCENT    DECIMAL(5,2)    NULL COMMENT '기본 사용량 소진 비율',
+    PRIMARY_RESET_AT        DATETIME(6)     NULL COMMENT '기본 사용량 초기화 일시',
+    SECONDARY_USED_PERCENT  DECIMAL(5,2)    NULL COMMENT '추가 사용량 소진 비율',
+    SECONDARY_RESET_AT      DATETIME(6)     NULL COMMENT '추가 사용량 초기화 일시',
+    USAGE_CHECKED_AT        DATETIME(6)     NULL COMMENT '마지막 사용량 조회 일시',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_AGENT_ACCOUNT
+        PRIMARY KEY (ID),
+
+    CONSTRAINT UK_AGENT_ACCOUNT_PATH
+        UNIQUE (ACCOUNT_PATH),
+
+    CONSTRAINT FK_AGENT_ACCOUNT_USER
+        FOREIGN KEY (USER_ID)
+        REFERENCES `USER` (ID),
+
+    INDEX IDX_AGENT_ACCOUNT_USER
+        (USER_ID, AGENT_TYPE),
+
+    INDEX IDX_AGENT_ACCOUNT_AUTH_STATUS
+        (AUTH_STATUS)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = '사용자별 AI 계정 및 인증 상태 관리';
+
+ALTER TABLE AGENT_ACCOUNT
+    ADD COLUMN IF NOT EXISTS ACCESS_TOKEN LONGTEXT NULL COMMENT '암호화한 접근 토큰',
+    ADD COLUMN IF NOT EXISTS ACCESS_TOKEN_AT DATETIME(6) NULL COMMENT '접근 토큰 기록 일시',
+    ADD COLUMN IF NOT EXISTS REFRESH_TOKEN LONGTEXT NULL COMMENT '암호화한 갱신 토큰',
+    ADD COLUMN IF NOT EXISTS REFRESH_TOKEN_AT DATETIME(6) NULL COMMENT '갱신 토큰 기록 일시';
+
+
+-- ============================================================
+-- AGENT_SESSION : AI 대화 세션 관리
+--
+-- 사용자 및 AI 계정은 실행 단위에서 관리
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_SESSION (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 대화 세션 ID',
+    PROJECT_ID              BIGINT          NULL COMMENT '대상 프로젝트 ID',
+    INQUIRY_ID              BIGINT          NULL COMMENT '대상 문의 ID',
+    EXTERNAL_SESSION_ID     VARCHAR(255)    NULL COMMENT '외부 AI 에이전트 세션 식별자',
+    AGENT_TYPE              VARCHAR(30)  NULL COMMENT '기본 AI 에이전트 유형',
+    TITLE                   VARCHAR(125)    NOT NULL COMMENT '대화 세션 제목',
+    SESSION_TYPE            VARCHAR(30)     NOT NULL COMMENT '대화 세션 유형 PROJECT_CATEGORY_ANALYSIS(카테고리 분석 세션), INQUIRY_WORK(작업 세션)',
+    STATUS                  VARCHAR(30)     NOT NULL COMMENT '대화 세션 상태',
+    LAST_MESSAGE_AT         DATETIME(6)     NULL COMMENT '마지막 메시지 등록 일시',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_AGENT_SESSION
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_AGENT_SESSION_PROJECT
+        FOREIGN KEY (PROJECT_ID)
+        REFERENCES PROJECT (ID),
+
+    CONSTRAINT FK_AGENT_SESSION_INQUIRY
+        FOREIGN KEY (INQUIRY_ID)
+        REFERENCES INQUIRY (ID),
+
+    INDEX IDX_AGENT_SESSION_PROJECT
+        (PROJECT_ID, LAST_MESSAGE_AT),
+
+    INDEX IDX_AGENT_SESSION_INQUIRY
+        (INQUIRY_ID, LAST_MESSAGE_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 대화 세션 관리';
+
+ALTER TABLE AGENT_SESSION
+    ADD COLUMN IF NOT EXISTS AGENT_TYPE VARCHAR(30) NULL COMMENT '기본 AI 에이전트 유형';
+
+
+-- ============================================================
+-- AGENT_EXECUTION : AI 실행 관리
+--
+-- EXECUTION_TYPE : ANALYSIS, REANALYSIS, EXECUTION, CHAT
+-- STATUS         : PENDING, RUNNING, COMPLETED, FAILED
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_EXECUTION (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 실행 ID',
+    AGENT_SESSION_ID        BIGINT          NOT NULL COMMENT 'AI 대화 세션 ID',
+    AGENT_ACCOUNT_ID        BIGINT          NOT NULL COMMENT '실행 AI 계정 ID',
+    INQUIRY_PROCESSOR_ID    BIGINT          NULL COMMENT '관련 문의 처리 작업 ID',
+    USER_ID                 BIGINT          NOT NULL COMMENT 'AI 실행 요청 사용자 ID',
+    EXECUTION_TYPE          VARCHAR(30)     NOT NULL COMMENT 'AI 실행 유형',
+    STATUS                  VARCHAR(30)     NOT NULL DEFAULT 'PENDING' COMMENT 'AI 실행 상태',
+    MODEL                   VARCHAR(100)    NULL COMMENT '실행 시 사용한 AI 모델',
+    REASONING_EFFORT        VARCHAR(30)     NULL COMMENT '실행 시 적용한 추론 수준',
+    INPUT_TOKENS            BIGINT          NULL COMMENT '입력 토큰 사용량',
+    CACHED_INPUT_TOKENS     BIGINT          NULL COMMENT '캐시된 입력 토큰 사용량',
+    OUTPUT_TOKENS           BIGINT          NULL COMMENT '출력 토큰 사용량',
+    EXIT_CODE               INT             NULL COMMENT 'AI 프로세스 종료 코드',
+    ERROR_CODE              VARCHAR(100)    NULL COMMENT 'AI 실행 오류 코드',
+    ERROR_MESSAGE           TEXT            NULL COMMENT 'AI 실행 실패 사유',
+    STARTED_AT              DATETIME(6)     NULL COMMENT 'AI 실행 시작 일시',
+    COMPLETED_AT            DATETIME(6)     NULL COMMENT 'AI 실행 종료 일시',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_AGENT_EXECUTION
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_AGENT_EXECUTION_SESSION
+        FOREIGN KEY (AGENT_SESSION_ID)
+        REFERENCES AGENT_SESSION (ID),
+
+    CONSTRAINT FK_AGENT_EXECUTION_ACCOUNT
+        FOREIGN KEY (AGENT_ACCOUNT_ID)
+        REFERENCES AGENT_ACCOUNT (ID),
+
+    CONSTRAINT FK_AGENT_EXECUTION_PROCESSOR
+        FOREIGN KEY (INQUIRY_PROCESSOR_ID)
+        REFERENCES INQUIRY_PROCESSOR (ID),
+
+    CONSTRAINT FK_AGENT_EXECUTION_USER
+        FOREIGN KEY (USER_ID)
+        REFERENCES `USER` (ID),
+
+    INDEX IDX_AGENT_EXECUTION_SESSION
+        (AGENT_SESSION_ID, CREATED_AT),
+
+    INDEX IDX_AGENT_EXECUTION_ACCOUNT
+        (AGENT_ACCOUNT_ID, CREATED_AT),
+
+    INDEX IDX_AGENT_EXECUTION_PROCESSOR
+        (INQUIRY_PROCESSOR_ID, CREATED_AT),
+
+    INDEX IDX_AGENT_EXECUTION_STATUS
+        (STATUS, CREATED_AT),
+
+    INDEX IDX_AGENT_EXECUTION_USER
+        (USER_ID, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 실행 상태 및 토큰 사용량 관리';
+
+
+-- ============================================================
+-- AGENT_SESSION_MESSAGE : AI 대화 메시지 관리
+--
+-- ROLE         : USER, ASSISTANT, SYSTEM
+-- MESSAGE_TYPE : CHAT, ANALYSIS, RESULT, SUMMARY
+--
+-- 메시지는 수정하지 않고 신규 데이터로 누적 관리
+-- 작업 차수의 분석 보고서는 AGENT_EXECUTION.INQUIRY_PROCESSOR_ID로 조회
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_SESSION_MESSAGE (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 대화 메시지 ID',
+    AGENT_SESSION_ID        BIGINT          NOT NULL COMMENT 'AI 대화 세션 ID',
+    AGENT_EXECUTION_ID      BIGINT          NULL COMMENT '관련 AI 실행 ID',
+    ROLE                    VARCHAR(30)     NOT NULL COMMENT '메시지 작성 주체',
+    MESSAGE_TYPE            VARCHAR(30)     NOT NULL COMMENT '메시지 유형',
+    CONTENT                 LONGTEXT        NOT NULL COMMENT '보안 정책이 적용된 메시지 내용',
+    STRUCTURED_DATA         JSON            NULL COMMENT '보안 정책이 적용된 구조화 응답 데이터',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+
+    CONSTRAINT PK_AGENT_SESSION_MESSAGE
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_AGENT_SESSION_MESSAGE_SESSION
+        FOREIGN KEY (AGENT_SESSION_ID)
+        REFERENCES AGENT_SESSION (ID),
+
+    CONSTRAINT FK_AGENT_SESSION_MESSAGE_EXECUTION
+        FOREIGN KEY (AGENT_EXECUTION_ID)
+        REFERENCES AGENT_EXECUTION (ID),
+
+    INDEX IDX_AGENT_SESSION_MESSAGE_SESSION
+        (AGENT_SESSION_ID, CREATED_AT, ID),
+
+    INDEX IDX_AGENT_SESSION_MESSAGE_EXECUTION
+        (AGENT_EXECUTION_ID, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 대화 및 분석 결과 메시지 관리';
+
+
+-- ============================================================
+-- AGENT_EXECUTION_FILE : AI 실행 파일 관리
+--
+-- FILE_TYPE : INPUT, OUTPUT
+-- FILE_ID 외래 키는 파일 스키마 확정 후 추가
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_EXECUTION_FILE (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 실행 파일 ID',
+    AGENT_EXECUTION_ID      BIGINT          NOT NULL COMMENT 'AI 실행 ID',
+    FILE_ID                 BIGINT          NOT NULL COMMENT '첨부파일 ID',
+    FILE_TYPE               VARCHAR(30)     NOT NULL COMMENT '실행 파일 유형',
+    SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '파일 정렬 순서',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+
+    CONSTRAINT PK_AGENT_EXECUTION_FILE
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_AGENT_EXECUTION_FILE_EXECUTION
+        FOREIGN KEY (AGENT_EXECUTION_ID)
+        REFERENCES AGENT_EXECUTION (ID),
+
+    CONSTRAINT UK_AGENT_EXECUTION_FILE
+        UNIQUE (AGENT_EXECUTION_ID, FILE_ID, FILE_TYPE),
+
+    INDEX IDX_AGENT_EXECUTION_FILE_ORDER
+        (AGENT_EXECUTION_ID, SORT_ORDER),
+
+    INDEX IDX_AGENT_EXECUTION_FILE_FILE
+        (FILE_ID)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 실행 입력 및 결과 파일 관리';
+
+
+-- ============================================================
+-- AGENT_INSTRUCTION : 회사·개인 공통 및 프로젝트 지침
+-- OWNER_TYPE : COMPANY, PERSONAL
+-- SCOPE_TYPE : GLOBAL, PROJECT
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 지침 ID',
+    OWNER_TYPE              VARCHAR(30)     NOT NULL COMMENT '지침 소유 유형: COMPANY(회사), PERSONAL(개인)',
+    SCOPE_TYPE              VARCHAR(30)     NOT NULL COMMENT '지침 적용 범위: GLOBAL(전체), PROJECT(프로젝트)',
+    USER_ID                 BIGINT          NULL COMMENT '개인 지침 소유 사용자 ID, 회사 지침은 NULL',
+    TITLE                   VARCHAR(125)    NOT NULL COMMENT '지침 제목',
+    CONTENT                 MEDIUMTEXT      NOT NULL COMMENT 'DB에 저장하는 Markdown 지침 본문',
+    SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '지침 적용 순서',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    GLOBAL_OWNER_KEY        VARCHAR(100)    AS (CASE WHEN SCOPE_TYPE = 'GLOBAL' THEN CONCAT(OWNER_TYPE, ':', COALESCE(USER_ID, 0)) ELSE NULL END) PERSISTENT COMMENT '전체 지침 단일 건 제약용 생성값',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_AGENT_INSTRUCTION
+        PRIMARY KEY (ID),
+
+    CONSTRAINT UK_AGENT_INSTRUCTION_GLOBAL_OWNER
+        UNIQUE (GLOBAL_OWNER_KEY),
+
+    CONSTRAINT CK_AGENT_INSTRUCTION_OWNER
+        CHECK ((OWNER_TYPE = 'COMPANY' AND USER_ID IS NULL)
+            OR (OWNER_TYPE = 'PERSONAL' AND USER_ID IS NOT NULL)),
+
+    CONSTRAINT CK_AGENT_INSTRUCTION_SCOPE
+        CHECK (SCOPE_TYPE IN ('GLOBAL', 'PROJECT')),
+
+    CONSTRAINT FK_AGENT_INSTRUCTION_USER
+        FOREIGN KEY (USER_ID)
+        REFERENCES `USER` (ID),
+
+    INDEX IDX_AGENT_INSTRUCTION_OWNER
+        (OWNER_TYPE, SCOPE_TYPE, USER_ID, USE_YN, SORT_ORDER)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = '회사·개인 공통 및 프로젝트별 AI 지침 관리';
+
+
+-- ============================================================
+-- AGENT_INSTRUCTION_PROJECT : 프로젝트 지침 N:M 적용 관계
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION_PROJECT (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 지침 프로젝트 적용 ID',
+    AGENT_INSTRUCTION_ID    BIGINT          NOT NULL COMMENT 'AI 지침 ID',
+    PROJECT_ID              BIGINT          NOT NULL COMMENT '적용 프로젝트 ID',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+
+    CONSTRAINT PK_AGENT_INSTRUCTION_PROJECT
+        PRIMARY KEY (ID),
+
+    CONSTRAINT UK_AGENT_INSTRUCTION_PROJECT
+        UNIQUE (AGENT_INSTRUCTION_ID, PROJECT_ID),
+
+    CONSTRAINT FK_AGENT_INSTRUCTION_PROJECT_INSTRUCTION
+        FOREIGN KEY (AGENT_INSTRUCTION_ID)
+        REFERENCES AGENT_INSTRUCTION (ID),
+
+    CONSTRAINT FK_AGENT_INSTRUCTION_PROJECT_PROJECT
+        FOREIGN KEY (PROJECT_ID)
+        REFERENCES PROJECT (ID),
+
+    INDEX IDX_AGENT_INSTRUCTION_PROJECT_PROJECT
+        (PROJECT_ID, AGENT_INSTRUCTION_ID)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = '프로젝트별 공통·개인 AI 지침 적용 관계';
+
+-- ============================================================
+-- AGENT_INSTRUCTION_HISTORY : AI 지침 변경 이력
+--
+-- 변경 시점의 원본 지침 데이터 스냅샷 보존
+-- 물리 FK 미설정
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION_HISTORY (
+    ID                      BIGINT          NOT NULL COMMENT 'AI 지침 이력 ID',
+    AGENT_INSTRUCTION_ID    BIGINT          NOT NULL COMMENT '원본 AI 지침 ID',
+    USER_ID                 BIGINT          NULL COMMENT '개인 지침 소유 사용자 ID',
+    OWNER_TYPE              VARCHAR(30)     NOT NULL COMMENT '변경 시점 지침 소유 유형',
+    SCOPE_TYPE              VARCHAR(30)     NOT NULL COMMENT '변경 시점 지침 적용 범위',
+    APPLIED_PROJECT_IDS     JSON            NULL COMMENT '변경 시점 적용 프로젝트 ID 목록',
+    TITLE                   VARCHAR(125)    NOT NULL COMMENT '변경 시점 지침 제목',
+    CONTENT                 MEDIUMTEXT      NOT NULL COMMENT '변경 시점 지침 내용',
+    SORT_ORDER              INT             NOT NULL COMMENT '변경 시점 지침 적용 순서',
+    USE_YN                  BOOLEAN         NOT NULL COMMENT '변경 시점 사용 여부',
+    HISTORY_TYPE            VARCHAR(50)     NOT NULL COMMENT '지침 변경 이력 유형',
+    DESCRIPTION             TEXT            NULL COMMENT '지침 변경 사유',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '이력 등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '이력 등록 일시',
+
+    CONSTRAINT PK_AGENT_INSTRUCTION_HISTORY
+        PRIMARY KEY (ID),
+
+    INDEX IDX_AGENT_INSTRUCTION_HISTORY
+        (AGENT_INSTRUCTION_ID, CREATED_AT),
+
+    INDEX IDX_AGENT_INSTRUCTION_HISTORY_USER
+        (USER_ID, CREATED_AT),
+
+    INDEX IDX_AGENT_INSTRUCTION_HISTORY_SCOPE
+        (OWNER_TYPE, SCOPE_TYPE, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 지침 변경 시점 데이터 및 이력 관리';
+
+
+-- ============================================================
+-- GUARDRAIL_RULE : AI 보안 정책 관리
+--
+-- PROJECT_ID NULL : 시스템 전체 공통 정책
+-- PROJECT_ID 존재 : 프로젝트별 추가 보안 정책
+--
+-- DETECTION_TYPE : REGEX, EXACT, KEYWORD
+-- ACTION_TYPE    : MASK, REPLACE, BLOCK
+--
+-- 프로젝트 정책은 전체 공통 정책을 완화할 수 없음
+-- ============================================================
+CREATE TABLE IF NOT EXISTS GUARDRAIL_RULE (
+    ID                      BIGINT          NOT NULL COMMENT 'Guardrail 정책 ID',
+    PROJECT_ID              BIGINT          NULL COMMENT '정책 적용 프로젝트 ID, NULL이면 전체 공통',
+    RULE_CODE               VARCHAR(100)    NOT NULL COMMENT '보안 정책 코드',
+    RULE_NAME               VARCHAR(125)    NOT NULL COMMENT '보안 정책명',
+    RULE_TYPE               VARCHAR(30)     NOT NULL COMMENT '민감정보 분류 유형',
+    DETECTION_TYPE          VARCHAR(30)     NOT NULL COMMENT '민감정보 탐지 방식',
+    PATTERN                 TEXT            NOT NULL COMMENT '민감정보 탐지 패턴',
+    ACTION_TYPE             VARCHAR(30)     NOT NULL COMMENT '민감정보 처리 방식',
+    REPLACEMENT_PREFIX      VARCHAR(100)    NULL COMMENT '민감정보 치환 토큰 접두사',
+    RESTORE_YN              BOOLEAN         NOT NULL DEFAULT FALSE COMMENT '민감정보 원본 복원 허용 여부',
+    SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '보안 정책 적용 순서',
+    DESCRIPTION             VARCHAR(500)    NULL COMMENT '보안 정책 설명',
+    USE_YN                  BOOLEAN         NOT NULL DEFAULT TRUE COMMENT '사용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+    UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
+    UPDATED_AT              DATETIME(6)     NULL COMMENT '수정 일시',
+
+    CONSTRAINT PK_GUARDRAIL_RULE
+        PRIMARY KEY (ID),
+
+    CONSTRAINT UK_GUARDRAIL_RULE_CODE
+        UNIQUE (RULE_CODE),
+
+    CONSTRAINT FK_GUARDRAIL_RULE_PROJECT
+        FOREIGN KEY (PROJECT_ID)
+        REFERENCES PROJECT (ID),
+
+    INDEX IDX_GUARDRAIL_RULE_PROJECT
+        (PROJECT_ID, USE_YN, SORT_ORDER),
+
+    INDEX IDX_GUARDRAIL_RULE_TYPE
+        (RULE_TYPE, USE_YN)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = '시스템 공통 및 프로젝트별 AI 보안 정책 관리';
+
+
+-- ============================================================
+-- GUARDRAIL_MAPPING : 민감정보 치환 매핑 관리
+--
+-- 동일 세션 및 동일 정책에서 동일 원본은 동일 토큰 사용
+-- ORIGINAL_HASH   : 원본 데이터 검색용 HMAC
+-- ENCRYPTED_VALUE : 복원 허용 데이터의 암호화 원본
+--
+-- 비밀번호, API Key 등 복원 불가 데이터는 원본 미저장
+-- ============================================================
+CREATE TABLE IF NOT EXISTS GUARDRAIL_MAPPING (
+    ID                      BIGINT          NOT NULL COMMENT '민감정보 치환 매핑 ID',
+    GUARDRAIL_RULE_ID       BIGINT          NOT NULL COMMENT '적용 Guardrail 정책 ID',
+    AGENT_SESSION_ID        BIGINT          NOT NULL COMMENT '매핑 적용 AI 대화 세션 ID',
+    ORIGINAL_HASH           VARCHAR(128)    NOT NULL COMMENT '민감정보 원본 검색용 HMAC',
+    ENCRYPTED_VALUE         TEXT            NULL COMMENT '암호화된 민감정보 원본',
+    MASKED_VALUE            VARCHAR(255)    NOT NULL COMMENT 'AI 전달용 치환 토큰',
+    KEY_VERSION             VARCHAR(30)     NOT NULL COMMENT '암호화 및 HMAC 키 구성 버전',
+    RESTORE_YN              BOOLEAN         NOT NULL DEFAULT FALSE COMMENT '원본 복원 허용 여부',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
+
+    CONSTRAINT PK_GUARDRAIL_MAPPING
+        PRIMARY KEY (ID),
+
+    CONSTRAINT FK_GUARDRAIL_MAPPING_RULE
+        FOREIGN KEY (GUARDRAIL_RULE_ID)
+        REFERENCES GUARDRAIL_RULE (ID),
+
+    CONSTRAINT FK_GUARDRAIL_MAPPING_SESSION
+        FOREIGN KEY (AGENT_SESSION_ID)
+        REFERENCES AGENT_SESSION (ID),
+
+    CONSTRAINT UK_GUARDRAIL_MAPPING_ORIGINAL
+        UNIQUE (AGENT_SESSION_ID, GUARDRAIL_RULE_ID, ORIGINAL_HASH),
+
+    CONSTRAINT UK_GUARDRAIL_MAPPING_MASKED
+        UNIQUE (AGENT_SESSION_ID, MASKED_VALUE),
+
+    CONSTRAINT CK_GUARDRAIL_MAPPING_RESTORE
+        CHECK (
+            (RESTORE_YN = TRUE AND ENCRYPTED_VALUE IS NOT NULL)
+            OR
+            (RESTORE_YN = FALSE AND ENCRYPTED_VALUE IS NULL)
+        ),
+
+    INDEX IDX_GUARDRAIL_MAPPING_RULE
+        (GUARDRAIL_RULE_ID, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 대화 세션별 민감정보 치환 및 복원 데이터 관리';
+
+
+-- ============================================================
+-- GUARDRAIL_HISTORY : AI 보안 정책 변경 이력
+--
+-- 변경 시점의 원본 보안 정책 데이터 스냅샷 보존
+-- 물리 FK 미설정
+-- ============================================================
+CREATE TABLE IF NOT EXISTS GUARDRAIL_HISTORY (
+    ID                      BIGINT          NOT NULL COMMENT 'Guardrail 정책 이력 ID',
+    GUARDRAIL_RULE_ID       BIGINT          NOT NULL COMMENT '원본 Guardrail 정책 ID',
+    PROJECT_ID              BIGINT          NULL COMMENT '정책 적용 프로젝트 ID',
+    RULE_CODE               VARCHAR(100)    NOT NULL COMMENT '변경 시점 보안 정책 코드',
+    RULE_NAME               VARCHAR(125)    NOT NULL COMMENT '변경 시점 보안 정책명',
+    RULE_TYPE               VARCHAR(30)     NOT NULL COMMENT '민감정보 분류 유형',
+    DETECTION_TYPE          VARCHAR(30)     NOT NULL COMMENT '민감정보 탐지 방식',
+    PATTERN                 TEXT            NOT NULL COMMENT '변경 시점 민감정보 탐지 패턴',
+    ACTION_TYPE             VARCHAR(30)     NOT NULL COMMENT '민감정보 처리 방식',
+    REPLACEMENT_PREFIX      VARCHAR(100)    NULL COMMENT '민감정보 치환 토큰 접두사',
+    RESTORE_YN              BOOLEAN         NOT NULL COMMENT '변경 시점 원본 복원 허용 여부',
+    SORT_ORDER              INT             NOT NULL COMMENT '변경 시점 보안 정책 적용 순서',
+    RULE_DESCRIPTION        VARCHAR(500)    NULL COMMENT '변경 시점 원본 보안 정책 설명',
+    USE_YN                  BOOLEAN         NOT NULL COMMENT '변경 시점 사용 여부',
+    HISTORY_TYPE            VARCHAR(50)     NOT NULL COMMENT '보안 정책 변경 이력 유형',
+    DESCRIPTION             TEXT            NULL COMMENT '보안 정책 변경 사유',
+    CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '이력 등록자 로그인 ID',
+    CREATED_AT              DATETIME(6)     NOT NULL COMMENT '이력 등록 일시',
+
+    CONSTRAINT PK_GUARDRAIL_HISTORY
+        PRIMARY KEY (ID),
+
+    INDEX IDX_GUARDRAIL_HISTORY_RULE
+        (GUARDRAIL_RULE_ID, CREATED_AT),
+
+    INDEX IDX_GUARDRAIL_HISTORY_PROJECT
+        (PROJECT_ID, CREATED_AT)
+
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci
+  COMMENT = 'AI 보안 정책 변경 시점 데이터 및 이력 관리';

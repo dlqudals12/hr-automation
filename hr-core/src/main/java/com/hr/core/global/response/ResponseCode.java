@@ -14,8 +14,10 @@ public enum ResponseCode {
     UNAUTHORIZED(401, "인증이 필요합니다."),
     FORBIDDEN(403, "접근 권한이 없습니다."),
     DATA_NOT_FOUND(404, "요청한 데이터를 찾을 수 없습니다."),
-    CONFLICT(409, "중복되거나 사용 중인 데이터입니다."),
-    SERVICE_UNAVAILABLE(503, "서비스를 사용할 수 없습니다.");
+    DUPLICATED(409, "중복된 데이터 입니다"),
+    CONFLICT(409, "충돌이 일어나는 데이터 입니다."),
+    SERVICE_UNAVAILABLE(503, "서비스를 사용할 수 없습니다."),
+    INTERNAL_SERVER_ERROR(500, "요청 처리 중 오류가 발생했습니다.");
 
     private final int status;
     private final String message;

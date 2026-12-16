@@ -4,11 +4,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import com.hr.core.data.model.entity.user.Role;
 import com.hr.core.data.model.entity.user.User;
 import lombok.Getter;
+import lombok.Builder;
 
 /**
  * 비밀번호를 제외한 사용자 정보를 전달한다.
  */
 @Getter
+@Builder
 @Schema(description = "사용자 응답")
 public class UserResponse {
 
@@ -33,23 +35,21 @@ public class UserResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
-    private UserResponse(User user) {
-        this.id = user.getId().toString();
-        this.teamId = user.getTeamId().toString();
-        this.groupId = user.getGroupId() == null ? null : user.getGroupId().toString();
-        this.loginId = user.getLoginId();
-        this.userName = user.getUserName();
-        this.email = user.getEmail();
-        this.phoneNumber = user.getPhoneNumber();
-        this.roleType = user.getRoleType();
-        this.leaderYn = user.isLeaderYn();
-        this.useYn = user.isUseYn();
-    }
-
     /**
-     * 비밀값을 제외하고 Entity를 응답으로 변환한다.
+     * 사용자 응답 변환
      */
     public static UserResponse from(User user) {
-        return new UserResponse(user);
+        return UserResponse.builder()
+                .id(user.getId().toString())
+                .teamId(user.getTeam().getId().toString())
+                .groupId(user.getTeamGroup() == null ? null : user.getTeamGroup().getId().toString())
+                .loginId(user.getLoginId())
+                .userName(user.getUserName())
+                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .roleType(user.getRoleType())
+                .leaderYn(user.getLeaderYn())
+                .useYn(user.getUseYn())
+                .build();
     }
 }

@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 public class QuerydslConfig {
 
     /**
-     * QueryDSL 검색용 팩토리를 등록한다.
+     * QueryDSL 쿼리 팩토리 설정
      */
     @Bean
     public JPAQueryFactory jpaQueryFactory(EntityManager entityManager) {

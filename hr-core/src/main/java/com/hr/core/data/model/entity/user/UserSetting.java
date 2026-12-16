@@ -1,9 +1,11 @@
 package com.hr.core.data.model.entity.user;
 
-import com.hr.core.data.model.entity.GeneratedIdEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import com.hr.core.data.model.entity.IdGenerator;
+import com.hr.core.data.model.entity.BaseEntity;
+import com.hr.core.data.model.entity.agent.AgentType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,19 +20,26 @@ import org.hibernate.annotations.Comment;
 @Comment("사용자별 화면 및 AI 기본 설정")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class UserSetting extends GeneratedIdEntity {
+public class UserSetting extends BaseEntity {
 
-    @Column(name = "USER_ID", nullable = false)
+    @Id
+    @Column(name = "ID", nullable = false)
+    @Comment("사용자 설정 ID")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "USER_ID", nullable = false)
     @Comment("사용자 ID")
-    private Long userId;
+    private User user;
 
     @Column(name = "THEME", nullable = false, length = 20)
     @Comment("화면 테마")
     private String theme = "LIGHT";
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "AGENT_TYPE", length = 30)
     @Comment("기본 AI 에이전트 유형")
-    private String agentType;
+    private AgentType agentType;
 
     @Column(name = "MODEL", length = 100)
     @Comment("기본 AI 모델")
@@ -40,18 +49,33 @@ public class UserSetting extends GeneratedIdEntity {
     @Comment("기본 추론 수준")
     private String reasoningEffort;
 
+    /**
+     * 사용자 설정 생성
+     */
     @Builder
-    public UserSetting(Long userId) {
-        this.userId = userId;
+    public UserSetting(User user) {
+        this.user = user;
     }
 
     /**
-     * 사용자 화면과 AI 기본 설정을 변경한다.
+     * 사용자 설정 수정
      */
-    public void update(String theme, String agentType, String model, String reasoningEffort) {
+    public void update(String theme, AgentType agentType, String model, String reasoningEffort) {
         this.theme = theme;
         this.agentType = agentType;
         this.model = model;
         this.reasoningEffort = reasoningEffort;
+    }
+
+    /**
+     * 식별자 할당
+     */
+    @PrePersist
+    protected void assignId() {
+
+        // 새 Entity에만 식별자를 부여한다.
+        if (id == null) {
+            id = IdGenerator.next();
+        }
     }
 }

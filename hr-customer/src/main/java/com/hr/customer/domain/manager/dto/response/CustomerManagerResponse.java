@@ -3,11 +3,13 @@ package com.hr.customer.domain.manager.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.hr.core.data.model.entity.customer.CustomerManager;
 import lombok.Getter;
+import lombok.Builder;
 
 /**
  * 고객사 담당자 관리 조회 결과다.
  */
 @Getter
+@Builder
 @Schema(description = "고객사 담당자 응답")
 public class CustomerManagerResponse {
 
@@ -32,23 +34,21 @@ public class CustomerManagerResponse {
     @Schema(description = "사용 여부")
     private final boolean useYn;
 
-    private CustomerManagerResponse(CustomerManager customerManager) {
-        this.id = customerManager.getId().toString();
-        this.customerId = customerManager.getCustomerId().toString();
-        this.externalPid = customerManager.getExternalPid();
-        this.managerName = customerManager.getManagerName();
-        this.departmentName = customerManager.getDepartmentName();
-        this.positionName = customerManager.getPositionName();
-        this.email = customerManager.getEmail();
-        this.phoneNumber = customerManager.getPhoneNumber();
-        this.description = customerManager.getDescription();
-        this.useYn = customerManager.isUseYn();
-    }
-
     /**
-     * Entity를 API 응답으로 변환한다.
+     * 고객사 담당자 응답 변환
      */
     public static CustomerManagerResponse from(CustomerManager customerManager) {
-        return new CustomerManagerResponse(customerManager);
+        return CustomerManagerResponse.builder()
+                .id(customerManager.getId().toString())
+                .customerId(customerManager.getCustomer().getId().toString())
+                .externalPid(customerManager.getExternalPid())
+                .managerName(customerManager.getManagerName())
+                .departmentName(customerManager.getDepartmentName())
+                .positionName(customerManager.getPositionName())
+                .email(customerManager.getEmail())
+                .phoneNumber(customerManager.getPhoneNumber())
+                .description(customerManager.getDescription())
+                .useYn(customerManager.getUseYn())
+                .build();
     }
 }

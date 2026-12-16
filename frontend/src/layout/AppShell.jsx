@@ -1,36 +1,53 @@
-import React, { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { settings, saveSettings } from '../api/auth.js'
-import { navigation } from '../interfaces/navigation.js'
+import Icon from '../components/Icon.jsx'
+import { navigation, menuItems } from '../interfaces/navigation.js'
 import { useAuth } from '../state/AuthContext.jsx'
+import { useGlobalSse } from '../state/useGlobalSse.js'
 
+const sections = Object.keys(navigation)
+
+/** 실제 API 화면의 공통 작업 공간이다. */
 export default function AppShell() {
   const { token, user, logout } = useAuth()
+  useGlobalSse(token)
   const navigate = useNavigate()
   const location = useLocation()
-  const current = Object.entries(navigation).find(([, links]) => links.some(link =>
-    location.pathname.startsWith(link.path)))?.[0] || '사용자 관리'
-  const [section, setSection] = useState(current)
-  const [preference, setPreference] = useState({ theme: 'LIGHT', agentType: null, model: null, reasoningEffort: null })
-  const sections = navigation
+  const activeSection = menuItems.find(item => location.pathname === item.path ||
+    location.pathname.startsWith(`${item.path}/`))?.section || 'HR 운영'
+  const [section, setSection] = useState(activeSection)
+  const [collapsed, setCollapsed] = useState(false)
+  const [menu, setMenu] = useState('')
+  const [preference, setPreference] = useState({ theme: 'LIGHT' })
+  const dark = preference.theme === 'DARK'
 
-  useEffect(() => { setSection(current) }, [current])
+  useEffect(() => { setSection(activeSection) }, [activeSection])
   useEffect(() => { settings(token).then(setPreference).catch(() => {}) }, [token])
 
   async function toggleTheme() {
-    const next = { ...preference, theme: preference.theme === 'DARK' ? 'LIGHT' : 'DARK' }
+    const next = { ...preference, theme: dark ? 'LIGHT' : 'DARK' }
     try { await saveSettings(token, next); setPreference(await settings(token)) }
     catch { setPreference(next) }
   }
 
-  return <div className={preference.theme === 'DARK' ? 'app dark' : 'app'}>
-    <header><div className="brand"><span className="brand-mark">H</span><strong>HR Automation</strong></div>
-      <nav>{Object.keys(sections).map(name => <button key={name} className={section === name ? 'active' : ''}
-        onClick={() => { setSection(name); navigate(navigation[name][0].path) }}>{name}</button>)}</nav>
-      <div className="header-actions"><button onClick={toggleTheme} title="테마 변경">{preference.theme === 'DARK' ? '☀' : '☾'}</button>
-        <span>{user?.userName}</span><button onClick={() => { logout(); navigate('/login') }}>로그아웃</button></div></header>
-    <aside><div className="side-title">{section}</div>{(sections[section] || sections['사용자 관리']).map(link =>
-      <NavLink key={link.path} to={link.path} className={({ isActive }) => isActive ? 'selected' : ''}>{link.label}</NavLink>)}</aside>
-    <main className="content"><Outlet /></main>
+  return <div className={`prototype-workspace${dark ? ' dark' : ''}${collapsed ? ' sidebar-collapsed' : ''}`}>
+    <header className="prototype-topbar"><button className="icon-button" aria-label="사이드바 접기 또는 펼치기"
+      onClick={() => setCollapsed(value => !value)}><Icon name="menu" /></button>
+      <Link to="/dashboard" className="prototype-logo"><span className="prototype-logo-mark">H</span> HR Automation</Link>
+      <nav className="prototype-global-nav">{sections.map(name => <button key={name}
+        className={section === name ? 'active' : ''} onClick={() => { setSection(name); navigate(navigation[name][0].items[0].path) }}>{name}</button>)}</nav>
+      <div className="prototype-top-actions"><button className="icon-button" aria-label="테마 변경" onClick={toggleTheme}>{dark ? '☀' : '☾'}</button>
+        <button className="prototype-user" onClick={() => setMenu(menu ? '' : 'user')}><span className="prototype-avatar">{user?.userName?.slice(0, 1) || 'U'}</span>
+          {user?.userName || user?.loginId} <span>⌄</span></button>
+        {menu && <div className="prototype-dropdown"><button onClick={async () => { setMenu(''); await logout(); navigate('/login') }}>로그아웃</button></div>}</div></header>
+    <aside className="prototype-sidebar"><div className="prototype-sidebar-head"><span>WORKSPACE</span>
+      <button className="icon-button" aria-label="사이드바 접기" onClick={() => setCollapsed(value => !value)}><Icon name="menu" /></button></div>
+      {navigation[section].map(group => <div className="prototype-menu-group" key={group.group}>
+        <div className="prototype-group-toggle"><span>{group.group}</span></div>
+        {group.items.map(item => <NavLink key={item.path} to={item.path} title={item.label}
+          className={({ isActive }) => isActive ? 'active' : ''}><Icon name={item.icon || 'settings'} /><span>{item.label}</span></NavLink>)}
+      </div>)}</aside>
+    <main className="prototype-main"><Outlet /></main>
   </div>
 }

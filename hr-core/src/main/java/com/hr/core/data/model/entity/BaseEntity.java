@@ -1,11 +1,12 @@
 package com.hr.core.data.model.entity;
 
+import com.hr.core.data.dto.CustomUserDetails;
+import com.hr.core.global.util.AuthUtil;
 import jakarta.persistence.Column;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import lombok.Getter;
-import com.hr.core.global.util.AuthUtil;
 import org.hibernate.annotations.Comment;
 
 import java.time.LocalDateTime;
@@ -31,23 +32,28 @@ public abstract class BaseEntity {
     private LocalDateTime updatedAt;
 
     /**
-     * 신규 엔티티의 감사 정보를 채운다.
+     * 등록 감사값 설정
      */
     @PrePersist
     protected void beforeInsert() {
+        CustomUserDetails customUserDetails = AuthUtil.auth();
+        String loginId = customUserDetails != null ? customUserDetails.getLoginId() : "system";
+
         // 등록 일시와 로그인 ID를 감사 정보로 남긴다.
         createdAt = LocalDateTime.now();
-        createdBy = AuthUtil.currentLoginId();
+        createdBy = loginId;
     }
 
     /**
-     * 변경 감사 정보를 갱신한다.
+     * 수정 감사값 설정
      */
     @PreUpdate
     protected void beforeUpdate() {
+        CustomUserDetails customUserDetails = AuthUtil.auth();
+        String loginId = customUserDetails != null ? customUserDetails.getLoginId() : "system";
         // 실제 수정 시점에만 수정 감사 정보를 기록한다.
         updatedAt = LocalDateTime.now();
-        updatedBy = AuthUtil.currentLoginId();
+        updatedBy = loginId;
     }
 
 }

@@ -1,6 +1,9 @@
 package com.hr.core.data.model.entity.project;
 
-import com.hr.core.data.model.entity.GeneratedIdEntity;
+import com.hr.core.data.model.entity.IdGenerator;
+import com.hr.core.data.model.entity.BaseEntity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -18,7 +21,12 @@ import org.hibernate.annotations.Comment;
 @Comment("프로젝트 설정 항목 정의")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class SettingCode extends GeneratedIdEntity {
+public class SettingCode extends BaseEntity {
+
+    @Id
+    @Column(name = "ID", nullable = false)
+    @Comment("설정 코드 ID")
+    private Long id;
 
     @Column(name = "SETTING_TYPE", nullable = false, length = 50)
     @Comment("설정 유형")
@@ -42,11 +50,11 @@ public class SettingCode extends GeneratedIdEntity {
 
     @Column(name = "REQUIRED_YN", nullable = false)
     @Comment("필수 여부")
-    private boolean requiredYn;
+    private Boolean requiredYn = false;
 
     @Column(name = "ENCRYPT_YN", nullable = false)
     @Comment("암호화 여부")
-    private boolean encryptYn;
+    private Boolean encryptYn = false;
 
     @Column(name = "DESCRIPTION", length = 500)
     @Comment("설정 항목 설명")
@@ -54,14 +62,32 @@ public class SettingCode extends GeneratedIdEntity {
 
     @Column(name = "SORT_ORDER", nullable = false)
     @Comment("표시 순서")
-    private int sortOrder;
+    private Integer sortOrder;
 
     @Column(name = "USE_YN", nullable = false)
     @Comment("사용 여부")
-    private boolean useYn = true;
+    private Boolean useYn = true;
 
+    /**
+     * 설정 코드 생성
+     */
     @Builder
-    public SettingCode(String settingType, String settingCode, String settingName, String valueType, String defaultValue, boolean requiredYn, boolean encryptYn, String description, int sortOrder) {
+    public SettingCode(String settingType, String settingCode, String settingName, String valueType, String defaultValue, Boolean requiredYn, Boolean encryptYn, String description, Integer sortOrder) {
+        this.settingType = settingType;
+        this.settingCode = settingCode;
+        this.settingName = settingName;
+        this.valueType = valueType;
+        this.defaultValue = defaultValue;
+        this.requiredYn = requiredYn == null ? false : requiredYn;
+        this.encryptYn = encryptYn == null ? false : encryptYn;
+        this.description = description;
+        this.sortOrder = sortOrder;
+    }
+
+    /**
+     * 설정 코드 수정
+     */
+    public void update(String settingType, String settingCode, String settingName, String valueType, String defaultValue, Boolean requiredYn, Boolean encryptYn, String description, Integer sortOrder) {
         this.settingType = settingType;
         this.settingCode = settingCode;
         this.settingName = settingName;
@@ -74,24 +100,21 @@ public class SettingCode extends GeneratedIdEntity {
     }
 
     /**
-     * 프로젝트 설정 항목 정의의 수정 가능한 정보를 변경한다.
+     * 설정 코드 사용 여부 변경
      */
-    public void update(String settingType, String settingCode, String settingName, String valueType, String defaultValue, boolean requiredYn, boolean encryptYn, String description, int sortOrder) {
-        this.settingType = settingType;
-        this.settingCode = settingCode;
-        this.settingName = settingName;
-        this.valueType = valueType;
-        this.defaultValue = defaultValue;
-        this.requiredYn = requiredYn;
-        this.encryptYn = encryptYn;
-        this.description = description;
-        this.sortOrder = sortOrder;
-    }
-
-    /**
-     * 사용 여부를 변경한다.
-     */
-    public void changeUse(boolean useYn) {
+    public void changeUse(Boolean useYn) {
         this.useYn = useYn;
+    }
+
+    /**
+     * 식별자 할당
+     */
+    @PrePersist
+    protected void assignId() {
+
+        // 새 Entity에만 식별자를 부여한다.
+        if (id == null) {
+            id = IdGenerator.next();
+        }
     }
 }

@@ -1,10 +1,34 @@
 apply plugin: 'java-library'
+apply plugin: 'idea'
+
+def querydslDir = file('generated')
+
+tasks.named('compileJava', JavaCompile) {
+    options.generatedSourceOutputDirectory.set(querydslDir)
+}
+
+idea {
+    module {
+        sourceDirs += querydslDir
+        generatedSourceDirs += querydslDir
+    }
+}
+
+tasks.named('clean') {
+    delete querydslDir
+}
+
 dependencies {
     api 'org.springframework.boot:spring-boot-starter-data-jpa'
     api 'org.springframework.boot:spring-boot-starter-validation'
+    api "io.github.openfeign.querydsl:querydsl-jpa:${rootProject.querydslVersion}:jakarta"
+
+    compileOnly "io.swagger.core.v3:swagger-annotations-jakarta:${rootProject.swaggerAnnotationsVersion}"
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind'
+
     implementation 'org.springframework.security:spring-security-core'
-    implementation 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
     implementation 'io.hypersistence:hypersistence-utils-hibernate-63:3.15.3'
-    annotationProcessor 'com.querydsl:querydsl-apt:5.1.0:jakarta'
+
+    annotationProcessor "io.github.openfeign.querydsl:querydsl-apt:${rootProject.querydslVersion}:jakarta"
     annotationProcessor 'jakarta.persistence:jakarta.persistence-api'
 }

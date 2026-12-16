@@ -1,6 +1,13 @@
 package com.hr.core.data.model.entity.project;
 
-import com.hr.core.data.model.entity.GeneratedIdEntity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+
+import com.hr.core.data.model.entity.IdGenerator;
+import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -18,15 +25,22 @@ import org.hibernate.annotations.Comment;
 @Comment("프로젝트별 설정값 관리")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class ProjectSetting extends GeneratedIdEntity {
+public class ProjectSetting extends BaseEntity {
 
-    @Column(name = "PROJECT_ID", nullable = false)
+    @Id
+    @Column(name = "ID", nullable = false)
+    @Comment("프로젝트 설정 ID")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "PROJECT_ID", nullable = false)
     @Comment("프로젝트 ID")
-    private Long projectId;
+    private Project project;
 
-    @Column(name = "SETTING_CODE_ID", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "SETTING_CODE_ID", nullable = false)
     @Comment("설정 코드 ID")
-    private Long settingCodeId;
+    private SettingCode settingCode;
 
     @Column(name = "ENVIRONMENT_TYPE", nullable = false, length = 30)
     @Comment("환경 유형")
@@ -42,32 +56,47 @@ public class ProjectSetting extends GeneratedIdEntity {
 
     @Column(name = "USE_YN", nullable = false)
     @Comment("사용 여부")
-    private boolean useYn = true;
+    private Boolean useYn = true;
 
+    /**
+     * 프로젝트 설정 생성
+     */
     @Builder
-    public ProjectSetting(Long projectId, Long settingCodeId, String environmentType, String settingGroupCode, String settingValue) {
-        this.projectId = projectId;
-        this.settingCodeId = settingCodeId;
+    public ProjectSetting(Project project, SettingCode settingCode, String environmentType, String settingGroupCode, String settingValue) {
+        this.project = project;
+        this.settingCode = settingCode;
         this.environmentType = environmentType;
         this.settingGroupCode = settingGroupCode;
         this.settingValue = settingValue;
     }
 
     /**
-     * 프로젝트별 설정값 관리의 수정 가능한 정보를 변경한다.
+     * 프로젝트 설정 수정
      */
-    public void update(Long projectId, Long settingCodeId, String environmentType, String settingGroupCode, String settingValue) {
-        this.projectId = projectId;
-        this.settingCodeId = settingCodeId;
+    public void update(Project project, SettingCode settingCode, String environmentType, String settingGroupCode, String settingValue) {
+        this.project = project;
+        this.settingCode = settingCode;
         this.environmentType = environmentType;
         this.settingGroupCode = settingGroupCode;
         this.settingValue = settingValue;
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 프로젝트 설정 사용 여부 변경
      */
-    public void changeUse(boolean useYn) {
+    public void changeUse(Boolean useYn) {
         this.useYn = useYn;
+    }
+
+    /**
+     * 식별자 할당
+     */
+    @PrePersist
+    protected void assignId() {
+
+        // 새 Entity에만 식별자를 부여한다.
+        if (id == null) {
+            id = IdGenerator.next();
+        }
     }
 }

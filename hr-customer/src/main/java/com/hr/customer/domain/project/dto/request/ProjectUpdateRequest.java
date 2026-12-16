@@ -12,6 +12,10 @@ import lombok.Getter;
 public class ProjectUpdateRequest {
 
     @NotNull
+    @Schema(description = "수정 대상 ID")
+    private Long id;
+
+    @NotNull
     @Schema(description = "고객사 식별자")
     private Long customerId;
 

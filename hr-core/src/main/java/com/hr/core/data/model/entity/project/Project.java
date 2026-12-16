@@ -1,6 +1,17 @@
 package com.hr.core.data.model.entity.project;
 
-import com.hr.core.data.model.entity.GeneratedIdEntity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import com.hr.core.data.model.entity.customer.Customer;
+import com.hr.core.data.model.entity.customer.CustomerManager;
+import com.hr.core.data.model.entity.user.TeamGroup;
+import com.hr.core.data.model.entity.user.User;
+
+import com.hr.core.data.model.entity.IdGenerator;
+import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -18,23 +29,32 @@ import org.hibernate.annotations.Comment;
 @Comment("프로젝트 관리")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Project extends GeneratedIdEntity {
+public class Project extends BaseEntity {
 
-    @Column(name = "CUSTOMER_ID", nullable = false)
+    @Id
+    @Column(name = "ID", nullable = false)
+    @Comment("프로젝트 ID")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "CUSTOMER_ID", nullable = false)
     @Comment("고객사 ID")
-    private Long customerId;
+    private Customer customer;
 
-    @Column(name = "CUSTOMER_MANAGER_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "CUSTOMER_MANAGER_ID")
     @Comment("고객사 측 대표 담당자 ID")
-    private Long customerManagerId;
+    private CustomerManager customerManager;
 
-    @Column(name = "GROUP_ID", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "TEAM_GROUP_ID", nullable = false)
     @Comment("내부 담당 그룹 ID")
-    private Long groupId;
+    private TeamGroup teamGroup;
 
-    @Column(name = "USER_ID", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "USER_ID", nullable = false)
     @Comment("내부 주담당자 ID")
-    private Long userId;
+    private User user;
 
     @Column(name = "PROJECT_CODE", length = 100)
     @Comment("프로젝트 코드")
@@ -50,37 +70,52 @@ public class Project extends GeneratedIdEntity {
 
     @Column(name = "USE_YN", nullable = false)
     @Comment("사용 여부")
-    private boolean useYn = true;
+    private Boolean useYn = true;
 
+    /**
+     * 프로젝트 생성
+     */
     @Builder
-    public Project(Long customerId, Long customerManagerId, Long groupId, Long userId, String projectCode, String projectName, String description) {
-        this.customerId = customerId;
-        this.customerManagerId = customerManagerId;
-        this.groupId = groupId;
-        this.userId = userId;
+    public Project(Customer customer, CustomerManager customerManager, TeamGroup teamGroup, User user, String projectCode, String projectName, String description) {
+        this.customer = customer;
+        this.customerManager = customerManager;
+        this.teamGroup = teamGroup;
+        this.user = user;
         this.projectCode = projectCode;
         this.projectName = projectName;
         this.description = description;
     }
 
     /**
-     * 프로젝트 관리의 수정 가능한 정보를 변경한다.
+     * 프로젝트 수정
      */
-    public void update(Long customerId, Long customerManagerId, Long groupId, Long userId,
+    public void update(Customer customer, CustomerManager customerManager, TeamGroup teamGroup, User user,
                        String projectCode, String projectName, String description) {
-        this.customerId = customerId;
-        this.customerManagerId = customerManagerId;
-        this.groupId = groupId;
-        this.userId = userId;
+        this.customer = customer;
+        this.customerManager = customerManager;
+        this.teamGroup = teamGroup;
+        this.user = user;
         this.projectCode = projectCode;
         this.projectName = projectName;
         this.description = description;
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 프로젝트 사용 여부 변경
      */
-    public void changeUse(boolean useYn) {
+    public void changeUse(Boolean useYn) {
         this.useYn = useYn;
+    }
+
+    /**
+     * 식별자 할당
+     */
+    @PrePersist
+    protected void assignId() {
+
+        // 새 Entity에만 식별자를 부여한다.
+        if (id == null) {
+            id = IdGenerator.next();
+        }
     }
 }

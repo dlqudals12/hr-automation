@@ -19,6 +19,8 @@ export const analysisStatusLabels = {
   UNIDENTIFIED: '원인 파악 불가', FAILED: '분석 실패'
 }
 
+export const taskStatusLabels = { PENDING: '대기', RUNNING: '진행 중', COMPLETED: '완료', FAILED: '실패', SKIPPED: '조건 제외' }
+
 export const promptTypes = [
   ['ANALYZE', '최초 문의 분석'], ['REANALYZE', '문제점 재분석'],
   ['RESOLVE', '문제 해결 실행'], ['SUMMARIZE_RESULT', '처리 결과 정리'],

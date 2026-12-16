@@ -18,6 +18,9 @@ public class SettingResponse {
     @Schema(description = "AI 추론 수준")
     private final String reasoningEffort;
 
+    /**
+     * 사용자 설정 생성
+     */
     @Builder
     public SettingResponse(String theme, String agentType, String model, String reasoningEffort) {
         this.theme = theme;
@@ -27,12 +30,12 @@ public class SettingResponse {
     }
 
     /**
-     * UserSetting의 공개 응답 필드만 변환하고 식별자는 문자열로 유지한다.
+     * 사용자 설정 응답 변환
      */
     public static SettingResponse from(UserSetting setting) {
         return SettingResponse.builder()
                 .theme(setting.getTheme())
-                .agentType(setting.getAgentType())
+                .agentType(setting.getAgentType() == null ? null : setting.getAgentType().name())
                 .model(setting.getModel())
                 .reasoningEffort(setting.getReasoningEffort())
                 .build();

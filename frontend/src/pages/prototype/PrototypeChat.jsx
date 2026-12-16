@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { usePrototype } from '../../state/PrototypeContext.jsx'
+import { taskStatusLabels } from '../../interfaces/prototypeWorkflow.js'
 import { mockAiSteps } from '../../api/prototype.js'
-import { mockAnalysis, mockResolution } from '../../api/prototypeAiWorkflow.js'
+import { createMockExecution, mockAllowedTasks, mockAnalysis, mockDuration, mockResolution } from '../../api/prototypeAiWorkflow.js'
 import { PrototypeStatus } from '../../components/PrototypeUi.jsx'
 import PrototypeMarkdown from '../../components/PrototypeMarkdown.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -12,7 +13,7 @@ const initialChat = { title: '독립 작업 세션', status: 'IDLE', messages: [
   account: '회사 공통 Codex', environment: 'DEV', references: [], attachments: [] }
 const pause = ms => new Promise(resolve => window.setTimeout(resolve, ms))
 
-export default function PrototypeChat({ roomId }) {
+export default function PrototypeChat({ roomId, intent = '', embedded = false, onClose, onRoomChange }) {
   const navigate = useNavigate()
   const { data, setData } = usePrototype()
   const inquiry = (data.inquiries || []).find(item => item.id === roomId)
@@ -27,25 +28,27 @@ export default function PrototypeChat({ roomId }) {
   const runningRef = useRef(false)
   const bottomRef = useRef(null)
   const conversations = Object.entries(data.chats || {})
+  const execution = data.executionRuns?.[roomId]?.at(-1)
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [chat.messages?.length])
   useEffect(() => {
-    if (['RUNNING', 'STOPPING'].includes(saved?.status)) {
+    if (!embedded && ['RUNNING', 'STOPPING'].includes(saved?.status)) {
       setData(current => ({ ...current, chats: { ...current.chats, [roomId]: { ...current.chats[roomId], status: 'FAILED' } } }))
     }
   }, [roomId])
   useEffect(() => {
     if (chat.pendingIntent === 'resolution' && !runningRef.current) {
       setData(current => ({ ...current, chats: { ...current.chats, [roomId]: { ...current.chats[roomId], pendingIntent: null } } }))
-      run('최신 분석 보고서와 선택된 작업, 처리 조건, 추가 작업 지시에 따라 문제 해결을 진행해 주세요. (Mock 실행)', 'resolution')
+      run(`최신 분석 보고서와 선택된 작업, 처리 조건, 추가 작업 지시에 따라 문제 해결을 진행해 주세요.${chat.followUpQuestion ? ` 추가 질문: ${chat.followUpQuestion}` : ''} (Mock 실행)`, 'resolution')
     }
   }, [roomId, chat.pendingIntent])
   useEffect(() => {
-    if (!inquiry || !new URLSearchParams(window.location.search).has('intent') || runningRef.current) return
-    if (new URLSearchParams(window.location.search).get('intent') === 'analysis' && !(data.reports?.[roomId] || []).length) {
+    const requestedIntent = embedded ? intent : intent || new URLSearchParams(window.location.search).get('intent')
+    if (!inquiry || !requestedIntent || runningRef.current) return
+    if (requestedIntent === 'analysis' && !(data.reports?.[roomId] || []).length) {
       run(`${inquiry.title} 원인을 분석해 주세요. (Mock 분석)`, 'analysis')
     }
-  }, [roomId])
+  }, [roomId, intent])
 
   function updateChat(change) {
     setData(current => ({ ...current, chats: { ...current.chats, [roomId]: {
@@ -63,10 +66,43 @@ export default function PrototypeChat({ roomId }) {
 
   async function run(message, mode = 'chat') {
     if (!message.trim() || runningRef.current || ['RUNNING', 'STOPPING'].includes(chat.status)) return
+    if (['analysis', 'reanalysis', 'resolution', 'custom'].includes(mode) && inquiry?.inquiryStatus !== 'IN_PROGRESS') return
+    const latestReport = data.reports?.[roomId]?.at(-1)
+    const selectedIds = mode === 'resolution' && latestReport
+      ? (data.selectedTasks?.[roomId]?.version === latestReport.version
+        ? data.selectedTasks[roomId].ids : latestReport.tasks.map(item => item.taskId)) : []
+    if (mode === 'resolution' && (!latestReport || !selectedIds.length)) return
+    const previousRun = data.executionRuns?.[roomId]?.at(-1)
+    const workDraft = data.workDrafts?.[roomId]
+    if (mode === 'custom' && (inquiry?.inquiryStatus === 'COMPLETED' || inquiry?.repliedAt ||
+      (['COMPLETED', 'FAILED'].includes(previousRun?.status) && !workDraft))) return
+    if (mode === 'resolution' && (inquiry?.inquiryStatus === 'COMPLETED' || inquiry?.repliedAt ||
+      (['COMPLETED', 'FAILED'].includes(previousRun?.status) && !workDraft))) return
+    const workNo = workDraft?.workNo || 1
+    const conditions = { ...data.globalConditions, ...data.inquiryConditions?.[roomId] }
+    const runnableIds = mode === 'resolution'
+      ? mockAllowedTasks(latestReport, selectedIds, conditions).map(item => item.taskId) : []
+    const executionId = `mock-run-${Date.now()}`
+    const simulateFailure = mode === 'resolution' && Boolean(chat.simulateFailure) && runnableIds.length > 0
+    const failedTaskId = simulateFailure ? runnableIds.at(-1) : null
     runningRef.current = true
     stopRef.current = false
+    if (mode === 'analysis') {
+      setData(current => ({ ...current, inquiries: current.inquiries.map(item => item.id === roomId
+        ? { ...item, analysisStartedAt: item.analysisStartedAt || new Date().toISOString() } : item) }))
+    }
+    if (mode === 'resolution') {
+      setData(current => ({ ...current,
+        executionRuns: { ...current.executionRuns, [roomId]: [...(current.executionRuns?.[roomId] || []),
+          createMockExecution(latestReport, selectedIds, conditions, simulateFailure, executionId, workNo,
+            workDraft?.followUpQuestion || '')] },
+        workDrafts: { ...current.workDrafts, [roomId]: null },
+        inquiries: current.inquiries.map(item => item.id === roomId ? { ...item,
+          history: [{ previousStatus: item.inquiryStatus, inquiryStatus: item.inquiryStatus, changedBy: '이관리',
+            changedAt: new Date().toLocaleString('sv-SE').slice(0, 16), action: '문제 해결 실행' }, ...(item.history || [])] } : item) }))
+    }
     appendMessage({ role: 'user', kind: 'text', text: message.trim(), files: fileNames })
-    updateChat({ status: 'RUNNING', title: inquiry?.title || chat.title })
+    updateChat({ status: 'RUNNING', activeMode: mode, title: inquiry?.title || chat.title })
     setDraft('')
     setFileNames([])
     const steps = mockAiSteps(message, inquiry, mode)
@@ -75,10 +111,24 @@ export default function PrototypeChat({ roomId }) {
       if (stopRef.current) { runningRef.current = false; return }
       appendMessage({ role: 'assistant', ...step })
     }
-    if (message.includes('실패')) {
+    if (mode === 'resolution') {
+      for (const taskId of runnableIds) {
+        setData(current => ({ ...current, executionRuns: { ...current.executionRuns,
+          [roomId]: current.executionRuns[roomId].map(run => run.id === executionId ? { ...run,
+            tasks: run.tasks.map(task => task.taskId === taskId ? { ...task, status: 'RUNNING', startedAt: new Date().toISOString() } : task) } : run) } }))
+        await pause(1100)
+        const failed = taskId === failedTaskId
+        setData(current => ({ ...current, executionRuns: { ...current.executionRuns,
+          [roomId]: current.executionRuns[roomId].map(run => run.id === executionId ? { ...run,
+            tasks: run.tasks.map(task => task.taskId === taskId ? { ...task, status: failed ? 'FAILED' : 'COMPLETED',
+              completedAt: new Date().toISOString(), result: failed ? 'Mock 실패 시연: 검증 결과 불일치' : 'Mock 작업 완료' } : task) } : run) } }))
+        if (failed) appendMessage({ role: 'system', kind: 'text', text: '마지막 작업 실패 · Mock 검증 결과 불일치' })
+      }
+    }
+    if (mode === 'chat' && message.includes('실패')) {
       appendMessage({ role: 'system', kind: 'text', text: 'Mock 실행 실패 · 도구 호출 결과를 확인해 주세요.' })
       updateChat({ status: 'FAILED' })
-    } else if (message.includes('입력 필요')) {
+    } else if (mode === 'chat' && message.includes('입력 필요')) {
       appendMessage({ role: 'assistant', kind: 'text', text: '추가 확인이 필요합니다. 조건을 알려주세요.' })
       updateChat({ status: 'WAITING_INPUT' })
     } else {
@@ -89,31 +139,37 @@ export default function PrototypeChat({ roomId }) {
           const currentInquiry = current.inquiries.find(item => item.id === roomId)
           const report = ['analysis', 'reanalysis'].includes(mode)
             ? mockAnalysis(currentInquiry, latest, current.chats?.[roomId]?.messages || []) : null
-          const result = mode === 'resolution'
-            ? mockResolution(latest, current.chats?.[roomId]?.selectedTaskIds || [],
-              current.chats?.[roomId]?.conditions || {}, current.chats?.[roomId]?.instructions || '')
+          const successfulIds = selectedIds.filter(taskId => taskId !== failedTaskId)
+          const baseResult = mode === 'resolution'
+            ? mockResolution(latest, successfulIds, conditions, conditions.instructions || '') : null
+          const result = mode === 'resolution' && simulateFailure
+            ? { ...baseResult, status: 'FAILED', unresolved: `Mock 실패: ${latest.tasks.find(item => item.taskId === failedTaskId)?.description} · 검증 결과 불일치`,
+              summary: '일부 작업이 실패했습니다. 완료된 Mock 작업 결과는 유지됩니다.' }
+            : mode === 'resolution' ? baseResult
             : mode === 'custom' ? { status: 'COMPLETED', summary: '담당자의 직접 지시를 Mock 처리했습니다. 실제 변경은 없습니다.',
               performed: [{ taskId: null, description: message, status: 'COMPLETED' }], files: [], dbObjects: [],
               dataChanges: [], testData: [], verification: 'Mock 결과 확인', unresolved: '없음' } : null
-          const inquiryStatus = mode === 'resolution' || mode === 'custom' ? 'RESOLVED'
-            : report?.status === 'NEED_MORE_INFORMATION' ? currentInquiry.inquiryStatus : 'ANALYZED'
           const changedAt = new Date().toLocaleString('sv-SE').slice(0, 16)
           return { ...current,
             reports: report ? { ...current.reports, [roomId]: [...currentReports, report] } : current.reports,
             results: result ? { ...current.results, [roomId]: result } : current.results,
+            workResults: mode === 'resolution' ? { ...current.workResults,
+              [roomId]: { ...current.workResults?.[roomId], [executionId]: result } } : current.workResults,
+            executionRuns: mode === 'resolution' ? { ...current.executionRuns,
+              [roomId]: current.executionRuns[roomId].map(run => run.id === executionId ? { ...run,
+                status: simulateFailure ? 'FAILED' : 'COMPLETED', completedAt: new Date().toISOString() } : run) } : current.executionRuns,
             inquiries: current.inquiries.map(item => item.id === roomId ? { ...item,
-              inquiryStatus, statusChangedAt: changedAt,
-              history: [{ previousStatus: item.inquiryStatus, inquiryStatus, changedBy: '이관리', changedAt,
-                action: mode === 'analysis' ? '최초 분석' : mode === 'reanalysis' ? '문제점 재분석' : mode === 'custom' ? '직접 작업 지시' : '문제 해결 실행' }, ...(item.history || [])] } : item) }
+              history: [{ previousStatus: item.inquiryStatus, inquiryStatus: item.inquiryStatus, changedBy: '이관리', changedAt,
+                action: mode === 'analysis' ? '최초 분석' : mode === 'reanalysis' ? '문제점 재분석' : mode === 'custom' ? '직접 작업 지시' : simulateFailure ? '실행 실패' : '실행 완료' }, ...(item.history || [])] } : item) }
         })
       }
-      updateChat({ status: 'COMPLETED' })
+      updateChat({ status: mode === 'resolution' && simulateFailure ? 'FAILED' : 'COMPLETED', activeMode: null, simulateFailure: false })
     }
     runningRef.current = false
   }
 
   async function stop() {
-    if (!runningRef.current) return
+    if (!runningRef.current || chat.activeMode === 'resolution') return
     stopRef.current = true
     updateChat({ status: 'STOPPING' })
     await pause(650)
@@ -122,7 +178,7 @@ export default function PrototypeChat({ roomId }) {
     runningRef.current = false
   }
 
-  function openRoom(id) { navigate(`/prototype/chat/${id}`) }
+  function openRoom(id) { if (onRoomChange) onRoomChange(id); else navigate(`/prototype/chat/${id}`) }
   function newRoom() { openRoom(`general-${Date.now()}`) }
   function attach(event) { setFileNames(current => [...current, ...Array.from(event.target.files || []).map(file => file.name)]) }
   function paste(event) {
@@ -133,19 +189,21 @@ export default function PrototypeChat({ roomId }) {
   return <div className={`prototype-chat${data.preferences?.theme === 'DARK' ? ' dark' : ''}${leftOpen ? '' : ' left-closed'}${rightOpen ? '' : ' right-closed'}`}>
     <header className="prototype-chat-header"><div className="prototype-chat-header-start"><button className="icon-button" onClick={() => setLeftOpen(value => !value)} aria-label="대화방 목록 접기"><Icon name="menu" /></button>
       <strong>AI 작업 세션</strong><span className="prototype-demo-label">MOCK</span></div>
-      <div className="prototype-chat-header-end">{inquiry && <Link to={`/prototype/inquiries/all/${roomId}`} target="_blank">문의 #{roomId} ↗</Link>}
-        <PrototypeStatus value={chat.status} type="ai" />{inquiry && <><button disabled={runningRef.current || !data.reports?.[roomId]?.length}
+      <div className="prototype-chat-header-end">{inquiry && <Link to={`/prototype/inquiries/all/${roomId}`} target={embedded ? undefined : '_blank'} onClick={embedded ? onClose : undefined}>문의 #{roomId} ↗</Link>}
+        <PrototypeStatus value={chat.status} type="ai" />{inquiry && <><button disabled={runningRef.current || inquiry.inquiryStatus !== 'IN_PROGRESS' || !data.reports?.[roomId]?.length}
           onClick={() => run('현재까지의 대화와 기존 보고서를 바탕으로 문제점을 재분석해 주세요. 실제 수정은 하지 마세요.', 'reanalysis')}>문제점 재분석</button>
-          <button disabled={runningRef.current || !data.reports?.[roomId]?.length || inquiry.inquiryStatus === 'COMPLETED'}
+          <button disabled={runningRef.current || !data.reports?.[roomId]?.length || inquiry.inquiryStatus !== 'IN_PROGRESS' ||
+            inquiry.repliedAt || (['COMPLETED', 'FAILED'].includes(data.executionRuns?.[roomId]?.at(-1)?.status) && !data.workDrafts?.[roomId])}
             onClick={() => { const reports = data.reports?.[roomId] || []; const latest = reports[reports.length - 1]
               const selected = data.selectedTasks?.[roomId]?.version === latest.version
                 ? data.selectedTasks[roomId].ids : latest.tasks.map(item => item.taskId)
               if (!selected.length) { navigate(`/prototype/inquiries/all/${roomId}`); return }
               updateChat({ selectedTaskIds: selected, conditions: { ...data.globalConditions, ...data.inquiryConditions?.[roomId] },
                 instructions: data.inquiryConditions?.[roomId]?.instructions || '' })
-              run('최신 분석 결과와 저장된 처리 조건, 선택 작업을 기준으로 문제 해결을 진행해 주세요. (Mock 실행)', 'resolution') }}>문제 해결 실행</button></>}
+              run(`최신 분석 결과와 저장된 처리 조건, 선택 작업을 기준으로 문제 해결을 진행해 주세요.${data.workDrafts?.[roomId]?.followUpQuestion ? ` 추가 질문: ${data.workDrafts[roomId].followUpQuestion}` : ''} (Mock 실행)`, 'resolution') }}>문제 해결 실행</button></>}
         <button onClick={() => setShowSettings(value => !value)}>실행 설정</button>
-        <button className="icon-button" onClick={() => setRightOpen(value => !value)} aria-label="컨텍스트 패널 접기"><Icon name="sliders" /></button></div></header>
+        <button className="icon-button" onClick={() => setRightOpen(value => !value)} aria-label="컨텍스트 패널 접기"><Icon name="sliders" /></button>
+        {embedded && <button className="icon-button" onClick={onClose} aria-label="AI 작업 세션 닫기">×</button>}</div></header>
     <aside className="prototype-chat-left"><div className="prototype-section-head"><h2>작업 세션</h2><button onClick={newRoom} title="독립 작업 세션 추가"><Icon name="plus" /></button></div>
       <button className={roomId.startsWith('general') ? 'active' : ''} onClick={newRoom}>+ 새 작업 세션</button>
       {(data.inquiries || []).map(item => <button key={item.id} className={roomId === item.id ? 'active' : ''} onClick={() => openRoom(item.id)}>
@@ -164,7 +222,8 @@ export default function PrototypeChat({ roomId }) {
         <label>환경<select value={chat.environment} onChange={event => updateChat({ environment: event.target.value })}><option>DEV</option><option>PROD</option></select></label></div>}
       <div className="prototype-chat-stream">{!chat.messages?.length && <div className="prototype-chat-welcome"><Icon name="terminal" size={28} /><h2>작업 대화를 시작하세요</h2>
         <p>최초 분석과 추가 대화, 재분석, 해결 실행을 Mock 흐름으로 확인할 수 있습니다. 실제 터미널과 AI 계정은 실행되지 않습니다.</p>
-        <button onClick={() => run(inquiry ? `${inquiry.title} 원인을 분석해 주세요` : '작업 범위를 정리해 주세요', inquiry ? 'analysis' : 'chat')}>예시 분석 실행</button></div>}
+        <button disabled={Boolean(inquiry && inquiry.inquiryStatus !== 'IN_PROGRESS')}
+          onClick={() => run(inquiry ? `${inquiry.title} 원인을 분석해 주세요` : '작업 범위를 정리해 주세요', inquiry ? 'analysis' : 'chat')}>예시 분석 실행</button></div>}
         {(chat.messages || []).map(message => <article className={`prototype-chat-message role-${message.role}`} key={message.id}>
           <div className="prototype-message-head"><strong>{message.role === 'user' ? '이관리' : message.role === 'system' ? '시스템' : chat.agent}</strong><time>{message.at}</time></div>
           {message.kind === 'tool' ? <details className="prototype-tool-call"><summary><Icon name="terminal" /> {message.text} <span>완료 · Mock</span></summary>
@@ -187,9 +246,12 @@ export default function PrototypeChat({ roomId }) {
           }} />
         <div><label className="prototype-file-button">파일 첨부<input type="file" multiple hidden onChange={attach} /></label>
           <span>Ctrl+Enter 전송 · 현재 {aiStatuses.includes(chat.status) ? chat.status : 'IDLE'}</span>
-          {inquiry && <button type="button" disabled={!draft.trim() || runningRef.current} onClick={() => run(draft, 'custom')}>직접 작업 지시 · Mock</button>}
-          <button type="submit" className={chat.status === 'RUNNING' ? 'danger' : 'primary'} disabled={chat.status === 'STOPPING' || (chat.status !== 'RUNNING' && !draft.trim())}>
-            {chat.status === 'RUNNING' ? '중지' : chat.status === 'STOPPING' ? '중지 중' : 'Mock 전송'}</button></div></form></main>
+          {inquiry && <button type="button" disabled={!draft.trim() || runningRef.current || inquiry.inquiryStatus !== 'IN_PROGRESS' ||
+            inquiry.repliedAt || (['COMPLETED', 'FAILED'].includes(data.executionRuns?.[roomId]?.at(-1)?.status) && !data.workDrafts?.[roomId])}
+            onClick={() => run(draft, 'custom')}>직접 작업 지시 · Mock</button>}
+          <button type="submit" className={chat.status === 'RUNNING' && chat.activeMode !== 'resolution' ? 'danger' : 'primary'}
+            disabled={chat.status === 'STOPPING' || (chat.status === 'RUNNING' && chat.activeMode === 'resolution') || (chat.status !== 'RUNNING' && !draft.trim())}>
+            {chat.status === 'RUNNING' ? chat.activeMode === 'resolution' ? '작업 진행 중' : '중지' : chat.status === 'STOPPING' ? '중지 중' : 'Mock 전송'}</button></div></form></main>
     <aside className="prototype-chat-right"><div className="prototype-section-head"><h2>컨텍스트</h2><button className="icon-button" onClick={() => setRightOpen(false)}>×</button></div>
       <section><h3>연결 정보</h3><dl><dt>프로젝트</dt><dd>{inquiry?.project || '미연결'}</dd><dt>Git 브랜치</dt><dd>main · 예시</dd><dt>작업 환경</dt><dd>{chat.environment}</dd></dl></section>
       <section><h3>참조 대화방</h3>{Object.entries(data.chats || {}).filter(([id]) => id !== roomId).map(([id, room]) =>
@@ -198,7 +260,10 @@ export default function PrototypeChat({ roomId }) {
       <section><h3>연결된 MCP 도구</h3><p>Git · DB · 로그 (화면 예시)</p></section>
       <section><h3>첨부파일</h3><p>{inquiry?.attachments?.map(file => file.name).join(', ') || '없음'}</p></section>
       <section><h3>적용 지침</h3><p>회사 공통 AGENTS.md · 개인 지침</p></section>
-      <section><h3>선택한 예상 작업</h3><p>{chat.selectedTaskIds?.length || 0}건 선택</p></section>
+      <section><h3>선택한 예상 작업</h3><p>{chat.selectedTaskIds?.length || 0}건 선택</p>
+        {execution && <><p>최근 실행 {taskStatusLabels[execution.status] || execution.status} · {mockDuration(execution.startedAt, execution.completedAt)}</p>
+          <ul className="prototype-chat-task-list">{execution.tasks.map(task => <li key={task.taskId}>{task.description}<br />
+            <small>{taskStatusLabels[task.status] || task.status} · {mockDuration(task.startedAt, task.completedAt)}</small></li>)}</ul></>}</section>
       <section><h3>변경된 파일</h3><p>Mock 실행에서는 실제 파일 변경 없음</p></section></aside>
   </div>
 }

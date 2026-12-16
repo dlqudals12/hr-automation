@@ -42,8 +42,11 @@ public class Customer extends BaseEntity {
 
     @Column(name = "USE_YN", nullable = false)
     @Comment("사용 여부")
-    private boolean useYn = true;
+    private Boolean useYn = true;
 
+    /**
+     * 고객사 생성
+     */
     @Builder
     public Customer(String customerCode, String customerName, String description) {
         this.customerCode = customerCode;
@@ -52,7 +55,7 @@ public class Customer extends BaseEntity {
     }
 
     /**
-     * 고객사 관리의 수정 가능한 정보를 변경한다.
+     * 고객사 수정
      */
     public void update(String customerCode, String customerName, String description) {
         this.customerCode = customerCode;
@@ -61,9 +64,9 @@ public class Customer extends BaseEntity {
     }
 
     /**
-     * 사용 여부를 변경한다.
+     * 고객사 사용 여부 변경
      */
-    public void changeUse(boolean useYn) {
+    public void changeUse(Boolean useYn) {
         this.useYn = useYn;
     }
 }

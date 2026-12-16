@@ -1,4 +1,7 @@
 dependencies {
     implementation project(':hr-core')
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation "io.github.openfeign.querydsl:querydsl-jpa:${rootProject.querydslVersion}:jakarta"
+    compileOnly "io.swagger.core.v3:swagger-annotations-jakarta:${rootProject.swaggerAnnotationsVersion}"
 }
