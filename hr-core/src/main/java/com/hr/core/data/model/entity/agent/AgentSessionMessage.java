@@ -1,10 +1,10 @@
 package com.hr.core.data.model.entity.agent;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.dto.CustomUserDetails;
 import com.hr.core.global.util.AuthUtil;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,10 +19,13 @@ import java.time.LocalDateTime;
 @Table(name = "AGENT_SESSION_MESSAGE")
 @Comment("AI 대화 및 분석 결과 메시지 관리")
 @Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AgentSessionMessage {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("AI 대화 메시지 ID")
     private Long id;
@@ -39,11 +42,13 @@ public class AgentSessionMessage {
 
     @Column(name = "ROLE", nullable = false, length = 30)
     @Comment("메시지 작성 주체")
-    private String role;
+    @Builder.Default
+    private String role = "ASSISTANT";
 
     @Column(name = "MESSAGE_TYPE", nullable = false, length = 30)
     @Comment("메시지 유형")
-    private String messageType;
+    @Builder.Default
+    private String messageType = "ANALYSIS";
 
     @Column(name = "CONTENT", nullable = false, columnDefinition = "LONGTEXT")
     @Comment("보안 정책이 적용된 메시지 내용")
@@ -52,6 +57,18 @@ public class AgentSessionMessage {
     @Column(name = "STRUCTURED_DATA", columnDefinition = "LONGTEXT")
     @Comment("보안 정책이 적용된 구조화 응답 데이터")
     private String structuredData;
+
+    @Column(name = "INPUT_TOKENS")
+    @Comment("입력 토큰 사용량")
+    private Long inputTokens;
+
+    @Column(name = "CACHED_INPUT_TOKENS")
+    @Comment("캐시된 입력 토큰 사용량")
+    private Long cachedInputTokens;
+
+    @Column(name = "OUTPUT_TOKENS")
+    @Comment("출력 토큰 사용량")
+    private Long outputTokens;
 
     @Column(name = "CREATED_BY", nullable = false, updatable = false)
     @Comment("등록자 로그인 ID")
@@ -62,29 +79,10 @@ public class AgentSessionMessage {
     private LocalDateTime createdAt;
 
     /**
-     * 분석 메시지 생성
-     */
-    @Builder
-    public AgentSessionMessage(AgentSession agentSession, AgentExecution agentExecution,
-                               String content, String structuredData) {
-        this.agentSession = agentSession;
-        this.agentExecution = agentExecution;
-        this.role = "ASSISTANT";
-        this.messageType = "ANALYSIS";
-        this.content = content;
-        this.structuredData = structuredData;
-    }
-
-    /**
      * 식별자와 감사값 할당
      */
     @PrePersist
     protected void prepare() {
-
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-
         CustomUserDetails userDetails = AuthUtil.auth();
         createdBy = userDetails == null ? "system" : userDetails.getLoginId();
         createdAt = LocalDateTime.now();

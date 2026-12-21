@@ -25,7 +25,6 @@ public class UserRequest {
     private String loginId;
 
     @NotBlank
-    @Size(min = 12)
     @Schema(description = "로그인 비밀번호", accessMode = Schema.AccessMode.WRITE_ONLY)
     private String password;
 

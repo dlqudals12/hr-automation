@@ -14,13 +14,14 @@ export default function PrototypeCatalog({ type, id, manage = false }) {
   const rows = data.catalog?.[type] || []
   const selected = rows.find(row => row.id === id)
   const [keyword, setKeyword] = useState('')
+  const [appliedKeyword, setAppliedKeyword] = useState('')
   const [modal, setModal] = useState('')
   const [editing, setEditing] = useState(null)
   const [tab, setTab] = useState('기본 정보')
   const [notice, setNotice] = useState('')
   const label = names[type] || type
   const base = `/prototype/${manage ? 'manage' : 'catalog'}/${type}`
-  const visible = rows.filter(row => JSON.stringify(row).toLowerCase().includes(keyword.toLowerCase()))
+  const visible = rows.filter(row => JSON.stringify(row).toLowerCase().includes(appliedKeyword.toLowerCase()))
 
   function save(event) {
     event.preventDefault()
@@ -61,7 +62,8 @@ export default function PrototypeCatalog({ type, id, manage = false }) {
       <button className="primary" onClick={() => { setEditing(null); setModal('edit') }}><Icon name="plus" /> {label} 등록</button>} />
     {notice && <div className="prototype-info-note">{notice}</div>}
     {!selected ? <><section className="prototype-filter compact"><label>검색어<input value={keyword} onChange={event => setKeyword(event.target.value)} placeholder={`${label} 이름 또는 ID`} /></label>
-      <button onClick={() => setKeyword('')}>초기화</button><button className="primary">조회</button></section>
+      <button onClick={() => { setKeyword(''); setAppliedKeyword('') }}>초기화</button>
+      <button className="primary" onClick={() => setAppliedKeyword(keyword.trim())}>조회</button></section>
       <section className="prototype-section"><div className="prototype-section-head"><h2>{label} 목록 <small>{visible.length}건</small></h2></div>
         <div className="prototype-table-wrap"><table className="prototype-data-table"><thead><tr><th>ID</th><th>이름</th>
           <th>{type === 'projects' ? '고객사' : type === 'users' ? '팀' : type === 'groups' ? '소속 팀' : '설명 / 소유자'}</th><th>상태</th><th>관리</th></tr></thead>

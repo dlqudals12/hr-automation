@@ -1,6 +1,5 @@
 package com.hr.core.data.model.entity.project;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.inquiry.InquiryProcessor;
 import com.hr.core.data.model.entity.user.User;
 import com.hr.core.global.util.AuthUtil;
@@ -27,6 +26,7 @@ import java.time.LocalDateTime;
 public class GitHistory {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("Git 작업 이력 ID")
     private Long id;
@@ -136,11 +136,6 @@ public class GitHistory {
      */
     @PrePersist
     protected void prepare() {
-
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-
         createdBy = AuthUtil.auth().getLoginId();
         createdAt = LocalDateTime.now();
     }

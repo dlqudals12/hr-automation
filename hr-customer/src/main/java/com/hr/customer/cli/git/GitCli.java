@@ -34,10 +34,21 @@ public class GitCli {
     private final GitProperties gitProperties;
 
     /**
-     * 프로젝트 저장소 경로 생성
+     * 저장소명으로 로컬 경로 생성
      */
-    public String localPath(String repositoryId) {
-        return root().resolve(repositoryId).toString();
+    public String localPath(String repositoryName) {
+        // 단일 폴더명만 허용해 설정한 루트 밖으로 벗어나지 않게 한다.
+        if (repositoryName == null || repositoryName.isBlank()) {
+            throw new BadRequestException("Git 저장소명이 올바르지 않음");
+        }
+
+        String directoryName = repositoryName.trim().toLowerCase(Locale.ROOT);
+
+        if (!directoryName.matches("[\\p{L}\\p{N}_-][\\p{L}\\p{N}._-]*") || directoryName.endsWith(".")) {
+            throw new BadRequestException("Git 저장소명은 폴더명으로 사용할 수 없음");
+        }
+
+        return root().resolve(directoryName).toString();
     }
 
     /**
@@ -142,7 +153,12 @@ public class GitCli {
         validateBranch(branch);
         validateCredential(username, password, repositoryUrl);
 
-        Path target = Path.of(localPath(localPath));
+        // 시작 트랜잭션에서 확정한 경로만 clone 대상으로 사용한다.
+        Path target = Path.of(localPath).toAbsolutePath().normalize();
+
+        if (!target.getParent().equals(root())) {
+            throw new BadRequestException("Git 저장소 경로가 올바르지 않음");
+        }
 
         Path askPass = null;
         Process process = null;
@@ -154,7 +170,7 @@ public class GitCli {
         try {
             Files.createDirectories(root());
 
-            // 프로젝트 ID를 폴더명으로 사용
+            // 저장소명을 소문자 폴더명으로 사용
             // 기존 저장소가 존재하거나 복제 중이면 예외 발생
             try {
                 Files.createDirectory(target);
@@ -209,7 +225,7 @@ public class GitCli {
             }
 
             log.info("========== Git clone 시작 ==========");
-            log.info("Project ID: {}", localPath);
+            log.info("Repository path: {}", localPath);
             log.info("OS: {}", System.getProperty("os.name"));
             log.info("Git command: {}", gitProperties.getCommand());
             log.info("Branch: {}", branch);

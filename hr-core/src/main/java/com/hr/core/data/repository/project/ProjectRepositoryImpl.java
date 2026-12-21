@@ -32,6 +32,29 @@ public class ProjectRepositoryImpl implements ProjectRepositoryCustom {
     }
 
     /**
+     * 지침 적용 프로젝트 검색
+     */
+    @Override
+    public List<Project> searchInstructionProjects(String keyword) {
+        // 선택 목록에 필요한 고객사 이름도 함께 조회한다.
+        return jpaQueryFactory
+                .selectFrom(project)
+                .join(project.customer).fetchJoin()
+                .where(instructionProjectKeywordContains(keyword))
+                .orderBy(project.customer.customerName.asc(), project.projectName.asc(), project.id.asc())
+                .fetch();
+    }
+
+    /**
+     * 지침 프로젝트 검색어 조건
+     */
+    private BooleanExpression instructionProjectKeywordContains(String keyword) {
+        return keyword == null || keyword.isBlank() ? null
+                : project.projectName.containsIgnoreCase(keyword.trim())
+                        .or(project.customer.customerName.containsIgnoreCase(keyword.trim()));
+    }
+
+    /**
      * 고객사 ID 조건
      */
     private BooleanExpression customerIdEq(Long customerId) {

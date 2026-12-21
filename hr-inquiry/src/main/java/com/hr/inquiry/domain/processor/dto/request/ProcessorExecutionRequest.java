@@ -22,4 +22,6 @@ public class ProcessorExecutionRequest {
     private List<String> conditions;
     @Schema(description = "추가 작업 지시")
     private String content;
+    @Schema(description = "선택한 예상 작업 ID 목록, 생략하면 기존 선택 유지")
+    private List<@NotNull Long> selectedTaskIds;
 }

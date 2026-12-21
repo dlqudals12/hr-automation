@@ -1,11 +1,11 @@
 package com.hr.auth.domain.team.controller;
 
-import com.hr.core.global.response.SuccessResponse;
-import com.hr.auth.domain.team.service.TeamService;
 import com.hr.auth.domain.team.dto.request.TeamRequest;
 import com.hr.auth.domain.team.dto.request.TeamUpdateRequest;
 import com.hr.auth.domain.team.dto.request.TeamUseRequest;
 import com.hr.auth.domain.team.dto.response.TeamResponse;
+import com.hr.auth.domain.team.service.TeamService;
+import com.hr.core.global.response.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 /**
@@ -35,7 +36,7 @@ public class TeamController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = TeamResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/teams")
-    public SuccessResponse<List<TeamResponse>> teams(@RequestParam(name = "teamName", required = false) String teamName, @RequestParam(name = "useYn", required = false) Boolean useYn) {
+    public SuccessResponse<List<TeamResponse>> teams(@RequestParam(required = false) String teamName, @RequestParam(required = false) Boolean useYn) {
         return SuccessResponse.of(teamService.teams(teamName, useYn));
     }
 
@@ -46,7 +47,7 @@ public class TeamController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = TeamResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/teams/{id}")
-    public SuccessResponse<TeamResponse> team(@PathVariable(name = "id") Long id) {
+    public SuccessResponse<TeamResponse> team(@PathVariable Long id) {
         return SuccessResponse.of(teamService.team(id));
     }
 

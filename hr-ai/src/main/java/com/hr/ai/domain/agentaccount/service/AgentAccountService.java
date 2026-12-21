@@ -10,6 +10,7 @@ import com.hr.ai.domain.agentaccount.dto.response.AgentAccountResponse;
 import com.hr.ai.domain.agentaccount.processor.AgentProcessorRegistry;
 import com.hr.ai.event.agent.AgentAccountAuthChangedEvent;
 import com.hr.core.data.model.entity.agent.AgentAccount;
+import com.hr.core.data.model.entity.agent.AgentAccountScope;
 import com.hr.core.data.model.entity.agent.AgentAuthStatus;
 import com.hr.core.data.model.entity.user.User;
 import com.hr.core.global.contract.ActorDirectory;
@@ -38,25 +39,38 @@ public class AgentAccountService {
     private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
-     * 본인 Agent 계정 목록 조회
+     * 회사 공통 및 본인 개인 Agent 계정 목록 조회
      */
     @Transactional(readOnly = true)
     public List<AgentAccountResponse> accounts(String loginId) {
-        // 인증된 사용자 ID로만 목록 조회 범위를 지정한다.
+        // 개인 계정은 로그인 사용자의 소유 범위만 사용한다.
         Long userId = actorDirectory.user(loginId).getId();
 
         // 인증 비밀값과 서버 경로를 제외한 화면 응답으로 변환한다.
-        return agentAccountRepository.findByUser_IdOrderByIdDesc(userId)
-                .stream().map(AgentAccountResponse::from).toList();
+        return agentAccountRepository.findVisibleAccounts(userId)
+                .stream().map(account -> AgentAccountResponse.from(account, userId)).toList();
     }
 
     /**
-     * 본인 Agent 계정 조회
+     * 회사 공통 또는 본인 개인 Agent 계정 조회
      */
     @Transactional(readOnly = true)
     public AgentAccountResponse account(Long accountId, String loginId) {
-        // 다른 사용자 계정은 ID를 알아도 조회하지 못한다.
-        return AgentAccountResponse.from(owned(accountId, loginId));
+        // 목록 조건을 상세에도 적용해 다른 사용자의 개인 계정은 노출하지 않는다.
+        Long userId = actorDirectory.user(loginId).getId();
+        AgentAccount agentAccount = agentAccountRepository.findVisibleAccount(accountId, userId)
+                .orElseThrow(DataNotFoundException::new);
+        return AgentAccountResponse.from(agentAccount, userId);
+    }
+
+    /**
+     * 본인 계정 인증 상태 조회
+     */
+    @Transactional(readOnly = true)
+    public AgentAccountResponse authStatus(Long accountId, String loginId) {
+        // 인증 흐름은 계정 소유자만 확인한다.
+        AgentAccount agentAccount = owned(accountId, loginId);
+        return AgentAccountResponse.from(agentAccount, agentAccount.getUser().getId());
     }
 
     /**
@@ -76,6 +90,7 @@ public class AgentAccountService {
                 .user(user)
                 .agentType(request.getAgentType())
                 .accountName(request.getAccountName())
+                .accountScope(request.getAccountScope())
                 .accountPath(accountHome.toString())
                 .build();
 
@@ -83,13 +98,15 @@ public class AgentAccountService {
     }
 
     /**
-     * Agent 계정 표시명 수정
+     * Agent 계정 표시명과 사용 범위 수정
      */
     @Transactional
     public void update(AgentAccountUpdateRequest request, String loginId) {
         // 소유 계정에서만 사용자가 편집할 수 있는 필드를 바꾼다.
         AgentAccount agentAccount = owned(request.getId(), loginId);
-        agentAccount.rename(request.getAccountName());
+        AgentAccountScope scope = request.getAccountScope() == null ? agentAccount.getAccountScope() : request.getAccountScope();
+
+        agentAccount.update(request.getAccountName(), scope);
     }
 
     /**
@@ -177,10 +194,15 @@ public class AgentAccountService {
     @Transactional
     public void recordUsage(Long accountId, AgentUsageSnapshot usage) {
         // 인증 완료 상태의 계정에만 조회된 사용량을 반영한다.
-        AgentAccount agentAccount = agentAccountRepository.findById(accountId)
+        AgentAccount agentAccount = agentAccountRepository.findLockedById(accountId)
                 .orElseThrow(DataNotFoundException::new);
 
         if (agentAccount.getAuthStatus() != AgentAuthStatus.AUTHENTICATED) {
+            return;
+        }
+
+        // 동시 실행이 더 오래된 사용량으로 최신 값을 덮지 않도록 한다.
+        if (agentAccount.getUsageCheckedAt() != null && !usage.getCheckedAt().isAfter(agentAccount.getUsageCheckedAt())) {
             return;
         }
 

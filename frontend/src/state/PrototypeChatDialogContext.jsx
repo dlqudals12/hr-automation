@@ -24,7 +24,7 @@ export function PrototypeChatDialogProvider({ children }) {
       if (event.target === event.currentTarget) setDialog(null)
     }}><section className="prototype-chat-dialog" role="dialog" aria-modal="true" aria-label="AI 작업 세션">
       <PrototypeChat key={dialog.roomId} roomId={dialog.roomId} intent={dialog.intent} embedded
-        onClose={() => setDialog(null)} onRoomChange={roomId => setDialog({ roomId, intent: '' })} />
+        onClose={() => setDialog(null)} />
     </section></div>}
   </PrototypeChatDialogContext.Provider>
 }

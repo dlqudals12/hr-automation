@@ -124,7 +124,7 @@ export default function PrototypeInquiryDetail({ scope = 'all', id }) {
 
   function confirmNewWork(event) {
     event.preventDefault()
-    if (!canCreateWork || !latest || !followUpQuestion.trim()) return
+    if (!canCreateWork || !latest) return
     const question = followUpQuestion.trim()
     const report = mockAnalysis(inquiry, latest, data.chats?.[id]?.messages || [], question)
     const reportTaskIds = report.tasks.map(item => item.taskId)
@@ -134,9 +134,9 @@ export default function PrototypeInquiryDetail({ scope = 'all', id }) {
       const previousReports = current.reports?.[id] || []
       const chat = current.chats?.[id] || { title: inquiry.title, messages: [] }
       const messages = [...(chat.messages || []),
-        { id: `follow-up-${Date.now()}`, at: now(), role: 'user', kind: 'text', text: question },
+        ...(question ? [{ id: `follow-up-${Date.now()}`, at: now(), role: 'user', kind: 'text', text: question }] : []),
         { id: `analysis-${Date.now()}`, at: now(), role: 'assistant', kind: 'text',
-          text: `추가 질문을 반영해 Mock 재분석 보고서 v${report.version}을 작성했습니다. 분석 결과 탭에서 확인해 주세요.` }]
+          text: `기존 대화${question ? '와 추가 질문' : ''}를 바탕으로 Mock 재분석 보고서 v${report.version}을 작성했습니다.` }]
       return { ...current,
         reports: { ...current.reports, [id]: [...previousReports, report] },
         chats: { ...current.chats, [id]: { ...chat, messages, status: 'COMPLETED' } },
@@ -145,7 +145,7 @@ export default function PrototypeInquiryDetail({ scope = 'all', id }) {
         selectedTasks: { ...current.selectedTasks, [id]: { version: report.version, ids: reportTaskIds } },
         inquiries: current.inquiries.map(item => item.id === id ? { ...item,
           history: [{ previousStatus: item.inquiryStatus, inquiryStatus: item.inquiryStatus, changedBy: '이관리',
-            changedAt: now(), action: `추가 질문 재분석 · 새 작업 ${workNo}차 생성` }, ...(item.history || [])] } : item) }
+            changedAt: now(), action: `문제점 재분석 · 새 작업 ${workNo}차 생성` }, ...(item.history || [])] } : item) }
     })
     setSelectedTasks(reportTaskIds)
     setSelectedWorkRunId('')
@@ -274,9 +274,9 @@ export default function PrototypeInquiryDetail({ scope = 'all', id }) {
         <label>담당자<select value={edit.assignee || ''} onChange={event => setEdit(current => ({ ...current, assignee: event.target.value }))}><option>김담당</option><option>이관리</option></select></label>
         <label className="span-two">문의 내용<textarea rows="6" value={edit.content || ''} onChange={event => setEdit(current => ({ ...current, content: event.target.value }))} required /></label></form></PrototypeModal>}
     {modal === 'new-work' && <PrototypeModal title="다음 작업 차수 생성" onClose={() => setModal('')}
-      footer={<><button onClick={() => setModal('')}>취소</button><button className="primary" form="prototype-new-work" type="submit" disabled={!followUpQuestion.trim()}>새 작업 생성</button></>}>
-      <form id="prototype-new-work" onSubmit={confirmNewWork}><p className="prototype-muted">추가 질문을 입력하면 Mock 재분석 보고서를 새 버전으로 만들고 분석 결과 탭에서 보여줍니다. 검토 후 다음 차수 작업을 실행할 수 있습니다.</p>
-        <label className="prototype-field">추가 질문 *<textarea rows="5" required value={followUpQuestion}
+      footer={<><button onClick={() => setModal('')}>취소</button><button className="primary" form="prototype-new-work" type="submit">새 작업 생성</button></>}>
+      <form id="prototype-new-work" onSubmit={confirmNewWork}><p className="prototype-muted">기존 대화를 바탕으로 재분석합니다. 더 확인할 내용이 있으면 추가 질문을 입력하세요.</p>
+        <label className="prototype-field">추가 질문 (선택)<textarea rows="5" value={followUpQuestion}
           placeholder="이전 작업 결과를 바탕으로 추가 확인하거나 처리할 내용을 입력하세요."
           onChange={event => setFollowUpQuestion(event.target.value)} /></label></form></PrototypeModal>}
     {modal === 'execute' && <PrototypeModal title="문제 해결 실행 확인" onClose={() => setModal('')} wide footer={<><button onClick={() => setModal('')}>취소</button><button className="primary" onClick={launchResolution}>Mock 실행 시작</button></>}>

@@ -16,8 +16,8 @@ import com.hr.core.data.repository.inquiry.InquiryRepository;
 import com.hr.core.data.repository.processor.InquiryProcessorRepository;
 import com.hr.core.data.repository.processor.InquiryProcessorTaskRepository;
 import com.hr.core.data.repository.user.UserRepository;
+import com.hr.core.global.exception.AnalysisException;
 import com.hr.core.global.exception.DataNotFoundException;
-import com.hr.core.global.exception.ServiceUnavailableException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,6 +42,34 @@ public class AnalysisPersistenceService {
     private final InquiryProcessorTaskRepository inquiryProcessorTaskRepository;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+
+    /**
+     * 최초 분석 차수 접수
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Long requestInquiry(Long inquiryId, Long userId) {
+        // 동일 문의의 등록 이벤트가 같은 차수를 동시에 분석하지 않도록 잠근다.
+        Inquiry inquiry = inquiryRepository.findLockedById(inquiryId).orElseThrow(DataNotFoundException::new);
+        InquiryProcessor processor = inquiryProcessorRepository.findFirstByInquiry_IdOrderByWorkNoDesc(inquiryId)
+                .orElse(null);
+
+        if (processor != null) {
+            if (processor.getStatus() != ProcessorStatus.FAILED || processor.getAnalysisFailureReason() == null) {
+                return null;
+            }
+
+            processor.restartAnalysis();
+            return processor.getId();
+        }
+
+        // 외부 연동 설정을 조회하기 전에 차수를 확정한다.
+        User user = userRepository.findById(userId).orElseThrow(DataNotFoundException::new);
+        return inquiryProcessorRepository.save(InquiryProcessor.builder()
+                .inquiry(inquiry)
+                .user(user)
+                .workNo(1)
+                .build()).getId();
+    }
 
     /**
      * 프로젝트 카테고리 분석 시작
@@ -100,7 +128,7 @@ public class AnalysisPersistenceService {
         Long categoryId = result.getData();
 
         if (categoryId != null && !availableCategoryIds.contains(categoryId)) {
-            throw new ServiceUnavailableException("AI 카테고리 판정 결과가 목록에 없음");
+            throw new AnalysisException("AI 카테고리 판정 결과가 목록에 없음");
         }
 
         AgentSession session = agentSessionRepository.findById(run.getSessionId())
@@ -124,6 +152,9 @@ public class AnalysisPersistenceService {
                 .agentExecution(execution)
                 .content(categoryId == null ? "카테고리 미분류" : "카테고리 ID: " + categoryId)
                 .structuredData("{\"categoryId\":" + categoryId + "}")
+                .inputTokens(result.getInputTokens())
+                .cachedInputTokens(result.getCachedInputTokens())
+                .outputTokens(result.getOutputTokens())
                 .build());
     }
 
@@ -131,33 +162,33 @@ public class AnalysisPersistenceService {
      * 문의 최초 분석 시작
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public AnalysisRun beginInquiry(Long inquiryId, AgentAccount account, Long userId,
-                                    String model, String reasoningEffort) {
+    public AnalysisRun beginInquiry(Long processorId, AgentAccount account, String model, String reasoningEffort) {
         // 같은 문의의 작업 차수와 대화 세션을 이어서 사용한다.
-        Inquiry inquiry = inquiryRepository.findById(inquiryId).orElseThrow(DataNotFoundException::new);
-        User user = userRepository.findById(userId).orElseThrow(DataNotFoundException::new);
-        InquiryProcessor processor = inquiryProcessorRepository.findFirstByInquiry_IdOrderByWorkNoDesc(inquiryId)
-                .orElseGet(() -> inquiryProcessorRepository.save(InquiryProcessor.builder()
-                        .inquiry(inquiry)
-                        .user(user)
-                        .workNo(1)
-                        .build()));
-        AgentSession session = agentSessionRepository
-                .findFirstByInquiry_IdAndSessionTypeAndAgentTypeAndUseYnTrueOrderByIdDesc(
-                        inquiryId, AgentSessionType.INQUIRY_WORK, account.getAgentType())
+        InquiryProcessor processor = inquiryProcessorRepository.findById(processorId)
+                .orElseThrow(DataNotFoundException::new);
+        Inquiry inquiry = processor.getInquiry();
+        AgentSession session = inquiryProcessorRepository
+                .findFirstByInquiry_IdAndAgentSession_SessionTypeAndAgentSession_UseYnTrueOrderByWorkNoDesc(
+                        inquiry.getId(), AgentSessionType.INQUIRY_WORK)
+                .map(InquiryProcessor::getAgentSession)
                 .orElseGet(() -> agentSessionRepository.save(AgentSession.builder()
                         .project(inquiry.getProject())
-                        .inquiry(inquiry)
                         .agentType(account.getAgentType())
                         .title(inquiry.getTitle())
                         .sessionType(AgentSessionType.INQUIRY_WORK)
                         .build()));
 
+        // 분류된 문의의 카테고리를 작업 세션에도 기록한다.
+        session.classify(inquiry.getInquiryCategory());
+
+        // 실행을 저장하기 전에 차수와 작업 세션을 연결한다.
+        processor.connectAgentSession(session);
+
         AgentExecution execution = agentExecutionRepository.save(AgentExecution.builder()
                 .agentSession(session)
                 .agentAccount(account)
                 .inquiryProcessor(processor)
-                .user(user)
+                .user(processor.getUser())
                 .executionType("ANALYSIS")
                 .model(model)
                 .reasoningEffort(reasoningEffort)
@@ -171,6 +202,17 @@ public class AnalysisPersistenceService {
     }
 
     /**
+     * AI 호출 시작 기록
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void start(AnalysisRun run) {
+        // AI 호출 전에 실행 중 상태를 별도 커밋한다.
+        AgentExecution execution = agentExecutionRepository.findById(run.getExecutionId())
+                .orElseThrow(DataNotFoundException::new);
+        execution.start();
+    }
+
+    /**
      * 문의 분석 보고서와 예상 작업 저장
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -180,7 +222,7 @@ public class AnalysisPersistenceService {
 
         if (analysis == null || analysis.getReport() == null || analysis.getReport().isBlank()
                 || analysis.getTasks() == null) {
-            throw new ServiceUnavailableException("AI 문의 분석 결과가 비어 있음");
+            throw new AnalysisException("AI 문의 분석 결과가 비어 있음");
         }
 
         AgentSession session = agentSessionRepository.findById(run.getSessionId())
@@ -196,9 +238,14 @@ public class AnalysisPersistenceService {
                     .agentExecution(execution)
                     .content(analysis.getReport())
                     .structuredData(objectMapper.writeValueAsString(analysis))
+                    .inputTokens(result.getInputTokens())
+                    .cachedInputTokens(result.getCachedInputTokens())
+                    .outputTokens(result.getOutputTokens())
                     .build());
         } catch (JsonProcessingException exception) {
-            throw new ServiceUnavailableException("AI 분석 결과 저장 실패");
+            AnalysisException failure = new AnalysisException("AI 분석 결과를 저장할 형식으로 변환하지 못함");
+            failure.initCause(exception);
+            throw failure;
         }
 
         // 빈 작업을 완료된 작업으로 만들지 않고 예상 작업만 생성한다.
@@ -206,7 +253,7 @@ public class AnalysisPersistenceService {
 
             if (task == null || task.getSortOrder() == null || task.getContent() == null
                     || task.getContent().isBlank()) {
-                throw new ServiceUnavailableException("AI 예상 작업 형식 오류");
+                throw new AnalysisException("AI 예상 작업 형식 오류");
             }
 
             inquiryProcessorTaskRepository.save(InquiryProcessorTask.builder()
@@ -226,14 +273,17 @@ public class AnalysisPersistenceService {
      * 분석 실패 기록
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void fail(AnalysisRun run, String message) {
-        AgentExecution execution = agentExecutionRepository.findById(run.getExecutionId())
+    public void fail(Long processorId, AnalysisRun run, String message) {
+        // 설정 단계에서 실패해도 먼저 생성된 차수는 실패로 남긴다.
+        InquiryProcessor processor = inquiryProcessorRepository.findById(processorId)
                 .orElseThrow(DataNotFoundException::new);
-        execution.fail("ANALYSIS_FAILED", message);
+        processor.failAnalysis(message);
 
-        // 문의 차수 분석 실패는 실행 상태와 별도로 차수에 기록한다.
-        if (execution.getInquiryProcessor() != null) {
-            execution.getInquiryProcessor().finish(ProcessorStatus.FAILED, null, LocalDateTime.now());
+        // 실제로 생성된 AI 실행이 있는 단계만 실행 이력도 갱신한다.
+        if (run != null) {
+            AgentExecution execution = agentExecutionRepository.findById(run.getExecutionId())
+                    .orElseThrow(DataNotFoundException::new);
+            execution.fail("ANALYSIS_FAILED", message);
         }
     }
 }

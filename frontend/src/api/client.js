@@ -34,7 +34,8 @@ export async function request(path, { token, body, ...options } = {}) {
     })
     return response.data?.data ?? null
   } catch (failure) {
-    const message = failure.response?.data?.message || failure.message || '요청에 실패했습니다.'
+    const message = failure.response?.data?.message || (failure.response?.status === 413
+      ? '첨부를 포함한 요청 크기는 최대 20MB입니다.' : failure.message || '요청에 실패했습니다.')
     throw new Error(message)
   }
 }

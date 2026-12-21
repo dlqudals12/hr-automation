@@ -1,11 +1,11 @@
 package com.hr.customer.domain.customer.controller;
 
 import com.hr.core.global.response.SuccessResponse;
-import com.hr.customer.domain.customer.service.CustomerService;
 import com.hr.customer.domain.customer.dto.request.CustomerRequest;
 import com.hr.customer.domain.customer.dto.request.CustomerUpdateRequest;
 import com.hr.customer.domain.customer.dto.request.CustomerUseRequest;
 import com.hr.customer.domain.customer.dto.response.CustomerResponse;
+import com.hr.customer.domain.customer.service.CustomerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 /**
@@ -35,7 +36,7 @@ public class CustomerController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = CustomerResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/customers")
-    public SuccessResponse<List<CustomerResponse>> customers(@RequestParam(name = "customerName", required = false) String customerName, @RequestParam(name = "customerCode", required = false) String customerCode, @RequestParam(name = "useYn", required = false) Boolean useYn) {
+    public SuccessResponse<List<CustomerResponse>> customers(@RequestParam(required = false) String customerName, @RequestParam(required = false) String customerCode, @RequestParam(required = false) Boolean useYn) {
         return SuccessResponse.of(customerService.customers(customerName, customerCode, useYn));
     }
 
@@ -46,7 +47,7 @@ public class CustomerController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = CustomerResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/customers/{id}")
-    public SuccessResponse<CustomerResponse> customer(@PathVariable(name = "id") Long id) {
+    public SuccessResponse<CustomerResponse> customer(@PathVariable Long id) {
         return SuccessResponse.of(customerService.customer(id));
     }
 

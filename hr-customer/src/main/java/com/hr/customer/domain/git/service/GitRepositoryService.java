@@ -86,11 +86,10 @@ public class GitRepositoryService {
                 .project(project)
                 .repositoryName(request.getRepositoryName())
                 .repositoryUrl(request.getRepositoryUrl())
-                .localPath(request.getRepositoryUrl())
                 .devBranch(request.getDevBranch())
                 .prodBranch(request.getProdBranch())
                 .description(request.getDescription())
-                .sortOrder(request.getSortOrder())
+                .sortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder())
                 .build());
     }
 

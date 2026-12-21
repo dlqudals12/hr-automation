@@ -1,6 +1,7 @@
 package com.hr.ai.domain.agentaccount.dto.response;
 
 import com.hr.core.data.model.entity.agent.AgentAccount;
+import com.hr.core.data.model.entity.agent.AgentAccountScope;
 import com.hr.core.data.model.entity.agent.AgentAuthStatus;
 import com.hr.core.data.model.entity.agent.AgentType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,6 +27,12 @@ public class AgentAccountResponse {
 
     @Schema(description = "계정 표시명")
     private final String accountName;
+
+    @Schema(description = "계정 사용 범위. COMPANY 또는 PERSONAL")
+    private final AgentAccountScope accountScope;
+
+    @Schema(description = "로그인 사용자가 계정을 관리할 수 있는지 여부")
+    private final boolean manageable;
 
     @Schema(description = "인증 계정 이메일")
     private final String accountEmail;
@@ -57,12 +64,17 @@ public class AgentAccountResponse {
     /**
      * Entity 응답 변환
      */
-    public static AgentAccountResponse from(AgentAccount agentAccount) {
+    public static AgentAccountResponse from(AgentAccount agentAccount, Long userId) {
+        // 공통 계정을 조회하는 사용자에게 소유자의 인증 이메일은 공개하지 않는다.
+        boolean manageable = agentAccount.getUser().getId().equals(userId);
+
         return AgentAccountResponse.builder()
                 .id(agentAccount.getId().toString())
                 .agentType(agentAccount.getAgentType())
                 .accountName(agentAccount.getAccountName())
-                .accountEmail(agentAccount.getAccountEmail())
+                .accountScope(agentAccount.getAccountScope())
+                .manageable(manageable)
+                .accountEmail(manageable ? agentAccount.getAccountEmail() : null)
                 .authStatus(agentAccount.getAuthStatus())
                 .authenticatedAt(agentAccount.getAuthenticatedAt())
                 .primaryUsedPercent(agentAccount.getPrimaryUsedPercent())

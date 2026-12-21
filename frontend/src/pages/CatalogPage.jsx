@@ -11,14 +11,17 @@ export default function CatalogPage({ type }) {
   const { token, user } = useAuth()
   const { pathname } = useLocation()
   const config = catalogConfigs[type]
+  const optionalParent = type === 'groups' || type === 'managers'
   const admin = user?.roleType === 'ADMIN'
   const readOnly = pathname.startsWith('/catalog/') && ['customers', 'projects'].includes(type)
   const rowPopup = type === 'projects' || (admin && !readOnly && ['users', 'teams', 'groups', 'customers', 'managers'].includes(type))
   const [items, setItems] = useState([])
   const [parents, setParents] = useState([])
   const [parentId, setParentId] = useState('')
+  const [appliedParentId, setAppliedParentId] = useState('')
   const [keyword, setKeyword] = useState('')
   const [search, setSearch] = useState('')
+  const [searchVersion, setSearchVersion] = useState(0)
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [totalElements, setTotalElements] = useState(0)
@@ -37,12 +40,18 @@ export default function CatalogPage({ type }) {
   }, [token, type])
 
   useEffect(() => {
-    if (config.parent && !parentId) { setItems([]); return }
+    if (config.parent && !optionalParent && !appliedParentId) {
+      setItems([])
+      setTotalElements(0)
+      setTotalPages(1)
+      return
+    }
+
     if (!admin && !readOnly) return
     let active = true
     setLoading(true)
     setError('')
-    const params = { ...(config.parent ? { [config.parent]: parentId } : {}),
+    const params = { ...(config.parent && appliedParentId ? { [config.parent]: appliedParentId } : {}),
       ...(config.paged ? { page, size: 20, ...(search ? { keyword: search } : {}) } :
         search ? { [config.name]: search } : {}) }
     catalog(token, type, params).then(result => {
@@ -53,13 +62,31 @@ export default function CatalogPage({ type }) {
     }).catch(failure => { if (active) setError(failure.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [token, type, parentId, search, page, refresh, admin, readOnly])
+  }, [token, type, optionalParent, appliedParentId, search, searchVersion, page, refresh, admin, readOnly])
+
+  function applySearch() {
+    setAppliedParentId(parentId)
+    setSearch(keyword.trim())
+    setPage(0)
+    setSearchVersion(value => value + 1)
+    setSelected(null)
+  }
+
+  function resetSearch() {
+    setParentId('')
+    setAppliedParentId('')
+    setKeyword('')
+    setSearch('')
+    setPage(0)
+    setSearchVersion(value => value + 1)
+    setSelected(null)
+  }
 
   async function openDetail(item) {
     setError('')
     try {
       const detail = type === 'categories' ? item : await catalogDetail(token, type, item.id,
-        config.parent ? { [config.parent]: parentId } : {})
+        config.parent && appliedParentId ? { [config.parent]: appliedParentId } : {})
       if (rowPopup) setEditing(detail)
       else setSelected(detail)
     } catch (failure) { setError(failure.message) }
@@ -91,16 +118,17 @@ export default function CatalogPage({ type }) {
     {!admin && !readOnly ? <section className="prototype-section"><p className="empty">관리자 권한이 필요한 화면입니다.</p></section> : <>
       <section className="prototype-filter compact">
         {config.parent && <label>{catalogConfigs[config.parentSource].label}<select value={parentId}
-          onChange={event => { setParentId(event.target.value); setSelected(null); setPage(0) }}>
-          <option value="">선택</option>{parents.map(parent => <option key={parent.id} value={parent.id}>
+          onChange={event => setParentId(event.target.value)}>
+          <option value="">{optionalParent ? '전체' : '선택'}</option>{parents.map(parent => <option key={parent.id} value={parent.id}>
             {parent[catalogConfigs[config.parentSource].name]}</option>)}</select></label>}
         <label>검색어<input value={keyword} onChange={event => setKeyword(event.target.value)}
           placeholder={`${config.label} 이름`} /></label>
-        <button onClick={() => { setKeyword(''); setSearch(''); setPage(0) }}>초기화</button>
-        <button className="primary" onClick={() => { setSearch(keyword.trim()); setPage(0) }}>조회</button>
+        <button onClick={resetSearch}>초기화</button>
+        <button className="primary" onClick={applySearch}>조회</button>
       </section>
       <section className="prototype-section"><div className="prototype-section-head"><h2>{config.label} 목록 <small>{totalElements}건</small></h2></div>
-        {config.parent && !parentId ? <p className="empty">먼저 {catalogConfigs[config.parentSource].label}을 선택하세요.</p> :
+        {config.parent && !optionalParent && !appliedParentId ?
+          <p className="empty">{catalogConfigs[config.parentSource].label}을 선택하고 조회하세요.</p> :
           loading ? <p className="empty">불러오는 중...</p> : items.length === 0 ?
           <p className="empty">표시할 항목이 없습니다.</p> : <div className="prototype-table-wrap"><table className="prototype-data-table">
           <thead><tr><th>ID</th><th>{config.label}명</th><th>{type === 'users' ? '로그인 ID' : '설명'}</th><th>상태</th>{!rowPopup && <th>관리</th>}</tr></thead>

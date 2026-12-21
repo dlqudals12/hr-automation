@@ -81,7 +81,8 @@ export const prototypeInitialState = {
     { id: 'q-1002', inquiryId: '1002', project: '근태 관리', categoryId: 'cat-4', status: 'QUEUED' }
   ],
   accounts: [
-    { id: 'a1', name: '회사 공통 Codex', agent: 'CODEX', scope: 'COMPANY', owner: '회사', auth: '인증됨 (예시)', enabledYn: true, runs: 0, lastUsed: '2026-12-09 14:10' },
+    { id: 'a1', name: '회사 공통 Codex', agent: 'CODEX', scope: 'COMPANY', owner: '회사', auth: '인증됨 (예시)', enabledYn: true, runs: 0, lastUsed: '2026-12-09 14:10',
+      primaryUsedPercent: 32, primaryResetAt: '2026-12-18 18:00', secondaryUsedPercent: 18, secondaryResetAt: '2026-12-22 09:00' },
     { id: 'a2', name: '개인 Claude Code', agent: 'CLAUDE_CODE', scope: 'PERSONAL', owner: '이관리', auth: '미인증', enabledYn: true, runs: 0, lastUsed: '-' }
   ],
   preferences: { theme: 'LIGHT', agent: 'CODEX', model: '기본 모델', reasoning: 'MEDIUM' },

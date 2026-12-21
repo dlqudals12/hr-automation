@@ -5,11 +5,11 @@ export const agentAccountApi = {
   detail: (token, agentAccountId) => request('/agent-accounts/detail', {
     token, params: { agentAccountId }
   }),
-  register: (token, accountName) => request('/agent-accounts', {
-    token, method: 'POST', body: { agentType: 'CODEX', accountName }
+  register: (token, accountName, accountScope) => request('/agent-accounts', {
+    token, method: 'POST', body: { agentType: 'CODEX', accountName, accountScope }
   }),
-  update: (token, id, accountName) => request('/agent-accounts', {
-    token, method: 'PUT', body: { id, accountName }
+  update: (token, id, accountName, accountScope) => request('/agent-accounts', {
+    token, method: 'PUT', body: { id, accountName, accountScope }
   }),
   changeUse: (token, id, useYn) => request('/agent-accounts/use', {
     token, method: 'PATCH', body: { id, useYn }

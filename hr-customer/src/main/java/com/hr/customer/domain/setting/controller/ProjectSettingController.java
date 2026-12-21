@@ -35,7 +35,7 @@ public class ProjectSettingController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = ProjectSettingResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/project-settings")
-    public SuccessResponse<List<ProjectSettingResponse>> projectSettings(@RequestParam(name = "projectId") Long projectId, @RequestParam(name = "environmentType", required = false) String environmentType, @RequestParam(name = "settingGroupCode", required = false) String settingGroupCode, @RequestParam(name = "useYn", required = false) Boolean useYn) {
+    public SuccessResponse<List<ProjectSettingResponse>> projectSettings(@RequestParam Long projectId, @RequestParam(required = false) String environmentType, @RequestParam(required = false) String settingGroupCode, @RequestParam(required = false) Boolean useYn) {
         return SuccessResponse.of(projectSettingService.projectSettings(projectId, environmentType, settingGroupCode, useYn));
     }
 
@@ -46,7 +46,7 @@ public class ProjectSettingController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = ProjectSettingResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/project-settings/detail")
-    public SuccessResponse<ProjectSettingResponse> projectSetting(@RequestParam(name = "projectId") Long projectId, @RequestParam(name = "id") Long id) {
+    public SuccessResponse<ProjectSettingResponse> projectSetting(@RequestParam Long projectId, @RequestParam Long id) {
         return SuccessResponse.of(projectSettingService.projectSetting(id, projectId));
     }
 

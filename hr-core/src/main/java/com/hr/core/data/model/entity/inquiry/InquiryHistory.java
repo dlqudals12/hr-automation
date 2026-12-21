@@ -1,7 +1,6 @@
 package com.hr.core.data.model.entity.inquiry;
 
 import com.hr.core.data.dto.CustomUserDetails;
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.global.util.AuthUtil;
 import jakarta.persistence.*;
 import lombok.*;
@@ -22,6 +21,7 @@ import java.time.LocalDateTime;
 public class InquiryHistory {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("문의 이력 ID")
     private Long id;
@@ -109,7 +109,6 @@ public class InquiryHistory {
     @PrePersist
     protected void beforeInsert() {
         CustomUserDetails customUserDetails = AuthUtil.auth();
-        this.id = IdGenerator.next();
         this.createdBy = customUserDetails != null ? customUserDetails.getLoginId() : "system";
         this.createdAt = LocalDateTime.now();
     }

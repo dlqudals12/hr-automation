@@ -12,8 +12,10 @@ import com.hr.inquiry.domain.inquiry.dto.response.InquiryDashboardResponse;
 import com.hr.core.data.dto.response.InquiryListResponse;
 import com.hr.inquiry.domain.inquiry.dto.response.InquiryRegisterResponse;
 import com.hr.inquiry.domain.inquiry.dto.response.InquiryResponse;
+import com.hr.inquiry.domain.inquiry.dto.response.InquiryAttachmentResponse;
 import com.hr.inquiry.domain.inquiry.service.InquiryService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -23,7 +25,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.annotation.Secured;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 문의 목록과 상세의 HTTP 요청을 업무 서비스로 전달한다.
@@ -54,14 +63,19 @@ public class InquiryController {
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping
     public SuccessResponse<Page<InquiryListResponse>> inquiries(
-            @RequestParam(name = "scope", defaultValue = "GROUP") InquiryScope scope,
-            @RequestParam(name = "projectId", required = false) Long projectId,
-            @RequestParam(name = "inquiryStatus", required = false) InquiryStatus inquiryStatus,
-            @RequestParam(name = "keyword", required = false) String keyword,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size) {
-        return SuccessResponse.of(inquiryService.inquiries(scope, projectId, inquiryStatus, keyword,
-                PageRequest.of(page, size)));
+            @RequestParam(defaultValue = "GROUP") InquiryScope scope,
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long assigneeId,
+            @RequestParam(required = false) InquiryStatus inquiryStatus,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate receivedFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate receivedTo,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return SuccessResponse.of(inquiryService.inquiries(scope, customerId, projectId, categoryId,
+                assigneeId, inquiryStatus, keyword, receivedFrom, receivedTo, PageRequest.of(page, size)));
     }
 
     /**
@@ -71,7 +85,7 @@ public class InquiryController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = InquiryResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/detail")
-    public SuccessResponse<InquiryResponse> inquiry(@RequestParam(name = "inquiryId") Long inquiryId) {
+    public SuccessResponse<InquiryResponse> inquiry(@RequestParam Long inquiryId) {
         return SuccessResponse.of(inquiryService.inquiry(inquiryId));
     }
 
@@ -81,9 +95,38 @@ public class InquiryController {
     @Operation(summary = "문의 등록")
     @ApiResponse(responseCode = "200", description = "등록 성공", content = @Content(schema = @Schema(implementation = InquiryRegisterResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
-    @PostMapping
-    public SuccessResponse<InquiryRegisterResponse> register(@Valid @RequestBody InquiryRequest request) {
-        return SuccessResponse.of(inquiryService.register(request));
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SuccessResponse<InquiryRegisterResponse> register(@Valid @RequestBody InquiryRequest request) throws IOException {
+        // 기존 JSON 요청은 첨부 없이 같은 등록 절차를 사용한다.
+        return SuccessResponse.of(inquiryService.register(request, List.of()));
+    }
+
+    /**
+     * 첨부 포함 문의 등록
+     */
+    @Operation(summary = "첨부파일과 문의 동시 등록")
+    @ApiResponse(responseCode = "200", description = "등록 성공", content = @Content(schema = @Schema(implementation = InquiryRegisterResponse.class)))
+    @Secured({"ROLE_USER", "ROLE_ADMIN"})
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public SuccessResponse<InquiryRegisterResponse> registerWithAttachments(
+            @Valid @RequestPart InquiryRequest inquiry,
+            @RequestPart(required = false) List<MultipartFile> files) throws IOException {
+        // 문의 본문과 첨부를 같은 업무 저장에 전달한다.
+        return SuccessResponse.of(inquiryService.register(inquiry, files == null ? List.of() : files));
+    }
+
+    /**
+     * 문의 첨부 목록 조회
+     */
+    @Operation(summary = "문의 첨부파일 목록 조회")
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+            content = @Content(array = @ArraySchema(
+                    schema = @Schema(implementation = InquiryAttachmentResponse.class))))
+    @Secured({"ROLE_USER", "ROLE_ADMIN"})
+    @GetMapping("/attachments")
+    public SuccessResponse<List<InquiryAttachmentResponse>> attachments(@RequestParam Long inquiryId) {
+        // 문의 접근 범위가 확인된 첨부의 표시 정보를 반환한다.
+        return SuccessResponse.of(inquiryService.attachments(inquiryId));
     }
 
     /**
@@ -130,8 +173,8 @@ public class InquiryController {
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/history")
     public SuccessResponse<Page<InquiryHistoryResponse>> histories(
-            @RequestParam(name = "inquiryId") Long inquiryId, @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size) {
+            @RequestParam Long inquiryId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
         return SuccessResponse.of(inquiryService.histories(inquiryId, PageRequest.of(page, size)));
     }
 }

@@ -1,21 +1,10 @@
 package com.hr.core.data.model.entity.inquiry;
 
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import com.hr.core.data.model.entity.project.Project;
-import com.hr.core.data.model.entity.customer.CustomerManager;
-import com.hr.core.data.model.entity.user.User;
-
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Table;
+import com.hr.core.data.model.entity.customer.CustomerManager;
+import com.hr.core.data.model.entity.project.Project;
+import com.hr.core.data.model.entity.user.User;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -35,6 +24,7 @@ import java.time.LocalDateTime;
 public class Inquiry extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("문의 ID")
     private Long id;
@@ -147,15 +137,4 @@ public class Inquiry extends BaseEntity {
         this.inquiryStatus = InquiryStatus.COMPLETED;
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

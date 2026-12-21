@@ -37,7 +37,7 @@ public class QAgentSession extends EntityPathBase<AgentSession> {
 
     public final NumberPath<Long> id = createNumber("id", Long.class);
 
-    public final com.hr.core.data.model.entity.inquiry.QInquiry inquiry;
+    public final com.hr.core.data.model.entity.inquiry.QInquiryCategory inquiryCategory;
 
     public final DateTimePath<java.time.LocalDateTime> lastMessageAt = createDateTime("lastMessageAt", java.time.LocalDateTime.class);
 
@@ -75,7 +75,7 @@ public class QAgentSession extends EntityPathBase<AgentSession> {
 
     public QAgentSession(Class<? extends AgentSession> type, PathMetadata metadata, PathInits inits) {
         super(type, metadata, inits);
-        this.inquiry = inits.isInitialized("inquiry") ? new com.hr.core.data.model.entity.inquiry.QInquiry(forProperty("inquiry"), inits.get("inquiry")) : null;
+        this.inquiryCategory = inits.isInitialized("inquiryCategory") ? new com.hr.core.data.model.entity.inquiry.QInquiryCategory(forProperty("inquiryCategory"), inits.get("inquiryCategory")) : null;
         this.project = inits.isInitialized("project") ? new com.hr.core.data.model.entity.project.QProject(forProperty("project"), inits.get("project")) : null;
     }
 

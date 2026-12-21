@@ -10,6 +10,8 @@ import InquiryListPage from '../pages/InquiryListPage.jsx'
 import InquiryRegisterPage from '../pages/InquiryRegisterPage.jsx'
 import InquiryDetailPage from '../pages/InquiryDetailPage.jsx'
 import AgentAccountPage from '../pages/AgentAccountPage.jsx'
+import AgentSettingsPage from '../pages/AgentSettingsPage.jsx'
+import AgentInstructionPage from '../pages/AgentInstructionPage.jsx'
 import PendingFeaturePage from '../pages/PendingFeaturePage.jsx'
 import { catalogConfigs } from '../interfaces/catalog.js'
 
@@ -36,7 +38,10 @@ function AppRoutes() {
         <Route key={type} path={config.path} element={<CatalogPage type={type} />} />)}
       <Route path="/catalog/customers" element={<CatalogPage type="customers" />} />
       <Route path="/catalog/projects" element={<CatalogPage type="projects" />} />
+      <Route path="/ai/agents" element={<AgentSettingsPage />} />
       <Route path="/ai/accounts" element={<AgentAccountPage />} />
+      <Route path="/ai/instructions/company" element={<AgentInstructionPage key="company" />} />
+      <Route path="/ai/instructions/company-project" element={<AgentInstructionPage key="company-project" projectMode />} />
       <Route path="*" element={<PendingFeaturePage />} />
     </Route>
     <Route path="*" element={<Navigate to="/dashboard" replace />} />

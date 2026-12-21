@@ -1,11 +1,11 @@
 package com.hr.auth.domain.group.controller;
 
-import com.hr.core.global.response.SuccessResponse;
-import com.hr.auth.domain.group.service.TeamGroupService;
 import com.hr.auth.domain.group.dto.request.TeamGroupRequest;
 import com.hr.auth.domain.group.dto.request.TeamGroupUpdateRequest;
 import com.hr.auth.domain.group.dto.request.TeamGroupUseRequest;
 import com.hr.auth.domain.group.dto.response.TeamGroupResponse;
+import com.hr.auth.domain.group.service.TeamGroupService;
+import com.hr.core.global.response.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 /**
@@ -35,7 +36,7 @@ public class TeamGroupController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = TeamGroupResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/groups")
-    public SuccessResponse<List<TeamGroupResponse>> groups(@RequestParam(name = "teamId") Long teamId, @RequestParam(name = "groupName", required = false) String groupName, @RequestParam(name = "useYn", required = false) Boolean useYn) {
+    public SuccessResponse<List<TeamGroupResponse>> groups(@RequestParam(required = false) Long teamId, @RequestParam(required = false) String groupName, @RequestParam(required = false) Boolean useYn) {
         return SuccessResponse.of(teamGroupService.groups(teamId, groupName, useYn));
     }
 
@@ -46,7 +47,7 @@ public class TeamGroupController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = TeamGroupResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/groups/{id}")
-    public SuccessResponse<TeamGroupResponse> group(@PathVariable(name = "id") Long id) {
+    public SuccessResponse<TeamGroupResponse> group(@PathVariable Long id) {
         return SuccessResponse.of(teamGroupService.group(id));
     }
 

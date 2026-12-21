@@ -1,11 +1,11 @@
 package com.hr.customer.domain.setting.controller;
 
 import com.hr.core.global.response.SuccessResponse;
-import com.hr.customer.domain.setting.service.SettingCodeService;
 import com.hr.customer.domain.setting.dto.request.SettingCodeRequest;
 import com.hr.customer.domain.setting.dto.request.SettingCodeUpdateRequest;
 import com.hr.customer.domain.setting.dto.request.SettingCodeUseRequest;
 import com.hr.customer.domain.setting.dto.response.SettingCodeResponse;
+import com.hr.customer.domain.setting.service.SettingCodeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 /**
@@ -32,10 +33,13 @@ public class SettingCodeController {
      * 설정 코드 목록 조회
      */
     @Operation(summary = "프로젝트 설정 항목 정의 목록 검색")
-    @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = SettingCodeResponse.class)))
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+            content = @Content(schema = @Schema(implementation = SettingCodeResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/setting-codes")
-    public SuccessResponse<List<SettingCodeResponse>> settingCodes(@RequestParam(name = "settingType", required = false) String settingType, @RequestParam(name = "settingCode", required = false) String settingCode, @RequestParam(name = "settingName", required = false) String settingName, @RequestParam(name = "useYn", required = false) Boolean useYn) {
+    public SuccessResponse<List<SettingCodeResponse>> settingCodes(
+            @RequestParam(required = false) String settingType, @RequestParam(required = false) String settingCode,
+            @RequestParam(required = false) String settingName, @RequestParam(required = false) Boolean useYn) {
         return SuccessResponse.of(settingCodeService.settingCodes(settingType, settingCode, settingName, useYn));
     }
 
@@ -43,10 +47,11 @@ public class SettingCodeController {
      * 설정 코드 조회
      */
     @Operation(summary = "프로젝트 설정 항목 정의 상세 조회")
-    @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = SettingCodeResponse.class)))
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+            content = @Content(schema = @Schema(implementation = SettingCodeResponse.class)))
     @Secured("ROLE_ADMIN")
     @GetMapping("/setting-codes/{id}")
-    public SuccessResponse<SettingCodeResponse> settingCode(@PathVariable(name = "id") Long id) {
+    public SuccessResponse<SettingCodeResponse> settingCode(@PathVariable Long id) {
         return SuccessResponse.of(settingCodeService.settingCode(id));
     }
 

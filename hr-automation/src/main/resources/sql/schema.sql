@@ -3,7 +3,7 @@
 -- ============================================================
 CREATE TABLE IF NOT EXISTS TEAM
 (
-    ID          BIGINT       NOT NULL COMMENT '팀 ID',
+    ID          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '팀 ID',
     TEAM_NAME   VARCHAR(100) NOT NULL COMMENT '팀명',
     DESCRIPTION VARCHAR(500) NULL     COMMENT '팀 설명',
     USE_YN      BOOLEAN      NOT NULL DEFAULT TRUE COMMENT '사용 여부',
@@ -25,7 +25,7 @@ COMMENT = '팀 관리';
 -- ============================================================
 CREATE TABLE IF NOT EXISTS TEAM_GROUP
 (
-    ID          BIGINT       NOT NULL COMMENT '그룹 ID',
+    ID          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '그룹 ID',
     TEAM_ID     BIGINT       NOT NULL COMMENT '소속 팀 ID',
     GROUP_NAME  VARCHAR(100) NOT NULL COMMENT '그룹명',
     DESCRIPTION VARCHAR(500) NULL     COMMENT '그룹 설명',
@@ -122,7 +122,7 @@ COMMENT = '고객사 관리';
 -- ============================================================
 CREATE TABLE IF NOT EXISTS CUSTOMER_MANAGER
 (
-    ID              BIGINT       NOT NULL COMMENT '고객사 담당자 ID',
+    ID              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '고객사 담당자 ID',
     CUSTOMER_ID     BIGINT       NOT NULL COMMENT '소속 고객사 ID',
     EXTERNAL_PID    VARCHAR(100) NULL     COMMENT 'ITSM 외부 담당자 식별값',
     MANAGER_NAME    VARCHAR(100) NOT NULL COMMENT '담당자명',
@@ -162,7 +162,7 @@ COMMENT = '고객사 담당자 관리';
 -- ============================================================
 CREATE TABLE IF NOT EXISTS PROJECT
 (
-    ID                  BIGINT       NOT NULL COMMENT '프로젝트 ID',
+    ID                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '프로젝트 ID',
     CUSTOMER_ID         BIGINT       NOT NULL COMMENT '고객사 ID',
     CUSTOMER_MANAGER_ID BIGINT       NULL     COMMENT '고객사 측 대표 담당자 ID',
     TEAM_GROUP_ID            BIGINT       NOT NULL COMMENT '내부 담당 그룹 ID',
@@ -207,7 +207,7 @@ COMMENT = '프로젝트 관리';
 -- ============================================================
 CREATE TABLE IF NOT EXISTS SETTING_CODE
 (
-    ID            BIGINT       NOT NULL COMMENT '설정 코드 ID',
+    ID            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '설정 코드 ID',
     SETTING_TYPE  VARCHAR(50)  NOT NULL COMMENT '설정 유형',
     SETTING_CODE  VARCHAR(100) NOT NULL COMMENT '설정 항목 코드',
     SETTING_NAME  VARCHAR(100) NOT NULL COMMENT '설정 항목명',
@@ -244,7 +244,7 @@ COMMENT = '프로젝트 설정 항목 정의';
 -- ============================================================
 CREATE TABLE IF NOT EXISTS PROJECT_SETTING
 (
-    ID                 BIGINT       NOT NULL COMMENT '프로젝트 설정 ID',
+    ID                 BIGINT       NOT NULL AUTO_INCREMENT COMMENT '프로젝트 설정 ID',
     PROJECT_ID         BIGINT       NOT NULL COMMENT '프로젝트 ID',
     SETTING_CODE_ID    BIGINT       NOT NULL COMMENT '설정 코드 ID',
     ENVIRONMENT_TYPE   VARCHAR(30)  NOT NULL COMMENT '환경 유형',
@@ -284,7 +284,7 @@ COMMENT = '프로젝트별 설정값 관리';
 -- ============================================================
 CREATE TABLE IF NOT EXISTS USER_SETTING
 (
-    ID               BIGINT       NOT NULL COMMENT '사용자 설정 ID',
+    ID               BIGINT       NOT NULL AUTO_INCREMENT COMMENT '사용자 설정 ID',
     USER_ID          BIGINT       NOT NULL COMMENT '사용자 ID',
     THEME            VARCHAR(20)  NOT NULL DEFAULT 'LIGHT' COMMENT '화면 테마',
     AGENT_TYPE       VARCHAR(30)  NULL COMMENT '기본 AI 에이전트 유형',
@@ -304,16 +304,37 @@ COLLATE = utf8mb4_unicode_ci
 COMMENT = '사용자별 화면 및 AI 기본 설정';
 
 -- ============================================================
+-- FILE : 공통 파일 메타데이터 관리
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `FILE`
+(
+    ID                 BIGINT       NOT NULL AUTO_INCREMENT COMMENT '파일 ID',
+    ORIGINAL_FILE_NAME VARCHAR(255) NOT NULL COMMENT '원본 파일명',
+    STORAGE_PATH       VARCHAR(500) NOT NULL COMMENT '파일 저장 루트 기준 상대 경로',
+    CONTENT_TYPE       VARCHAR(255) NOT NULL COMMENT '파일 MIME 타입',
+    FILE_SIZE          BIGINT       NOT NULL COMMENT '파일 크기(바이트)',
+    CREATED_BY         VARCHAR(255) NOT NULL COMMENT '등록자 로그인 ID',
+    CREATED_AT         DATETIME(6)  NOT NULL COMMENT '등록 일시',
+
+    CONSTRAINT PK_FILE PRIMARY KEY (ID),
+    CONSTRAINT UK_FILE_STORAGE_PATH UNIQUE (STORAGE_PATH),
+    CONSTRAINT CK_FILE_SIZE CHECK (FILE_SIZE >= 0)
+)
+ENGINE = InnoDB
+DEFAULT CHARSET = utf8mb4
+COLLATE = utf8mb4_unicode_ci
+COMMENT = '공통 파일 메타데이터 관리';
+
+-- ============================================================
 -- INQUIRY : 문의 업무 테이블 (hr-inquiry-v5.sql 기준)
 -- ============================================================
 -- 선행 테이블: USER, PROJECT, CUSTOMER_MANAGER
--- FILE 테이블은 아직 없으므로 FILE_ID 외래 키는 파일 스키마 확정 후 추가
 -- 신규 생성용 DDL: 기존 테이블 변경은 별도 ALTER 필요
 -- AI 대화 및 분석 이력 테이블은 hr-ai에서 별도 관리
 -- 이력 테이블 및 AI 메시지 참조에는 물리 FK를 설정하지 않음
 
 CREATE TABLE IF NOT EXISTS INQUIRY_CATEGORY (
-    ID              BIGINT          NOT NULL COMMENT '문의 카테고리 ID',
+    ID              BIGINT          NOT NULL AUTO_INCREMENT COMMENT '문의 카테고리 ID',
     PARENT_INQUIRY_CATEGORY_ID       BIGINT          NULL COMMENT '상위 카테고리 ID',
     `LEVEL`           INT             NOT NULL DEFAULT 1 COMMENT '카테고리 계층 레벨',
     CATEGORY_CODE   VARCHAR(100)    NOT NULL COMMENT '카테고리 코드',
@@ -345,7 +366,7 @@ CREATE TABLE IF NOT EXISTS INQUIRY_CATEGORY (
 
 
 CREATE TABLE IF NOT EXISTS INQUIRY (
-    ID                      BIGINT          NOT NULL COMMENT '문의 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT '문의 ID',
     PROJECT_ID              BIGINT          NOT NULL COMMENT '프로젝트 ID',
     CUSTOMER_MANAGER_ID     BIGINT          NULL COMMENT '고객사 문의 담당자 ID',
     INQUIRY_CATEGORY_ID             BIGINT          NULL COMMENT '문의 카테고리 ID',
@@ -399,7 +420,7 @@ CREATE TABLE IF NOT EXISTS INQUIRY (
 
 
 CREATE TABLE IF NOT EXISTS INQUIRY_HISTORY (
-    ID              BIGINT          NOT NULL COMMENT '문의 이력 ID',
+    ID              BIGINT          NOT NULL AUTO_INCREMENT COMMENT '문의 이력 ID',
     INQUIRY_ID      BIGINT          NOT NULL COMMENT '문의 ID',
     PROJECT_ID      BIGINT          NOT NULL COMMENT '프로젝트 ID',
     CUSTOMER_MANAGER_ID BIGINT      NULL COMMENT '고객사 문의 담당자 ID',
@@ -435,7 +456,7 @@ CREATE TABLE IF NOT EXISTS INQUIRY_HISTORY (
 
 
 CREATE TABLE IF NOT EXISTS INQUIRY_ATTACHMENT (
-    ID              BIGINT          NOT NULL COMMENT '문의 첨부파일 ID',
+    ID              BIGINT          NOT NULL AUTO_INCREMENT COMMENT '문의 첨부파일 ID',
     INQUIRY_ID      BIGINT          NOT NULL COMMENT '문의 ID',
     FILE_ID         BIGINT          NOT NULL COMMENT '첨부파일 ID',
     SORT_ORDER      INT             NOT NULL DEFAULT 0 COMMENT '첨부파일 정렬 순서',
@@ -452,6 +473,10 @@ CREATE TABLE IF NOT EXISTS INQUIRY_ATTACHMENT (
         FOREIGN KEY (INQUIRY_ID)
         REFERENCES INQUIRY (ID),
 
+    CONSTRAINT FK_INQUIRY_ATTACHMENT_FILE
+        FOREIGN KEY (FILE_ID)
+        REFERENCES `FILE` (ID),
+
     INDEX IDX_INQUIRY_ATTACHMENT_INQUIRY
         (INQUIRY_ID, SORT_ORDER)
 
@@ -461,7 +486,7 @@ CREATE TABLE IF NOT EXISTS INQUIRY_ATTACHMENT (
 
 
 CREATE TABLE IF NOT EXISTS COMMUNITY_HISTORY (
-    ID                      BIGINT          NOT NULL COMMENT '커뮤니티 메시지 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT '커뮤니티 메시지 ID',
     INQUIRY_ID              BIGINT          NOT NULL COMMENT '문의 ID',
     EXTERNAL_MESSAGE_ID     VARCHAR(125)    NULL COMMENT '외부 시스템 메시지 식별자',
     SENDER_TYPE             VARCHAR(30)     NOT NULL COMMENT '메시지 발신자 유형',
@@ -495,7 +520,7 @@ CREATE TABLE IF NOT EXISTS COMMUNITY_HISTORY (
 
 
 CREATE TABLE IF NOT EXISTS COMMUNITY_ATTACHMENT (
-    ID                      BIGINT          NOT NULL COMMENT '커뮤니티 첨부파일 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT '커뮤니티 첨부파일 ID',
     COMMUNITY_HISTORY_ID    BIGINT          NOT NULL COMMENT '커뮤니티 메시지 ID',
     FILE_ID                 BIGINT          NOT NULL COMMENT '첨부파일 ID',
     SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '첨부파일 정렬 순서',
@@ -521,14 +546,16 @@ CREATE TABLE IF NOT EXISTS COMMUNITY_ATTACHMENT (
 
 
 CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR (
-    ID                      BIGINT          NOT NULL COMMENT '문의 처리 작업 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT '문의 처리 작업 ID',
     INQUIRY_ID              BIGINT          NOT NULL COMMENT '문의 ID',
+    AGENT_SESSION_ID        BIGINT          NULL COMMENT '문의 작업 AI 대화 세션 ID',
     USER_ID                 BIGINT          NOT NULL COMMENT '작업 수행 담당자 ID',
     WORK_NO                 INT             NOT NULL COMMENT '문의 작업 차수',
     `STATUS`                  VARCHAR(30)     NOT NULL COMMENT '작업 차수 상태: ANALYZING(분석 중), READY(실행 준비), RUNNING(실행 중), COMPLETED(작업 완료), FAILED(작업 실패)',
     CONDITIONS              JSON            NULL COMMENT '작업 수행 허용 조건 코드 목록. 예: ["source","verify"]',
     CONTENT                 TEXT            NULL COMMENT '작업 추가 지시사항',
     RESULT_CONTENT          MEDIUMTEXT      NULL COMMENT '작업 수행 결과',
+    ANALYSIS_FAILURE_REASON VARCHAR(500)    NULL COMMENT '문의 분석 실패 사유',
     PUSH_STATUS             VARCHAR(30)     NULL COMMENT 'Git Push 처리 상태',
     STARTED_AT              DATETIME(6)     NULL COMMENT '작업 시작 일시',
     COMPLETED_AT            DATETIME(6)     NULL COMMENT '작업 완료 일시',
@@ -562,12 +589,15 @@ CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR (
   COMMENT = '문의 차수별 작업 조건 및 처리 결과 관리';
 
 
+ALTER TABLE INQUIRY_PROCESSOR
+    ADD COLUMN IF NOT EXISTS ANALYSIS_FAILURE_REASON VARCHAR(500) NULL COMMENT '문의 분석 실패 사유';
+
 CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR_TASK (
-    ID                      BIGINT          NOT NULL COMMENT '개별 작업 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT '개별 작업 ID',
     INQUIRY_PROCESSOR_ID    BIGINT          NOT NULL COMMENT '문의 처리 작업 ID',
     CONTENT                 TEXT            NOT NULL COMMENT '작업 내용',
     SELECTED_YN             BOOLEAN         NOT NULL DEFAULT FALSE COMMENT '작업 선택 여부',
-    STATUS                  VARCHAR(30)     NOT NULL DEFAULT 'PENDING' COMMENT '개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행)',
+    STATUS                  VARCHAR(30)     NOT NULL DEFAULT 'PENDING' COMMENT '개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행), EXCLUDED_BY_CONDITION(처리 조건으로 제외)',
     SORT_ORDER              INT             NOT NULL DEFAULT 0 COMMENT '작업 정렬 순서',
     STARTED_AT              DATETIME(6)     NULL COMMENT '작업 수행 시작 일시',
     COMPLETED_AT            DATETIME(6)     NULL COMMENT '작업 수행 종료 일시',
@@ -593,13 +623,13 @@ CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR_TASK (
 
 
 CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR_TASK_HISTORY (
-    ID                          BIGINT          NOT NULL COMMENT '개별 작업 이력 ID',
+    ID                          BIGINT          NOT NULL AUTO_INCREMENT COMMENT '개별 작업 이력 ID',
     INQUIRY_PROCESSOR_TASK_ID   BIGINT          NOT NULL COMMENT '개별 작업 ID',
     INQUIRY_PROCESSOR_ID        BIGINT          NOT NULL COMMENT '문의 처리 작업 ID',
     HISTORY_TYPE                VARCHAR(50)     NOT NULL COMMENT '작업 이력 유형',
     CONTENT                     TEXT            NOT NULL COMMENT '작업 내용',
     SELECTED_YN                 BOOLEAN         NOT NULL COMMENT '작업 선택 여부',
-    STATUS                      VARCHAR(30)     NOT NULL COMMENT '개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행)',
+    STATUS                      VARCHAR(30)     NOT NULL COMMENT '개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행), EXCLUDED_BY_CONDITION(처리 조건으로 제외)',
     SORT_ORDER                  INT             NOT NULL COMMENT '작업 정렬 순서',
     STARTED_AT                  DATETIME(6)     NULL COMMENT '작업 수행 시작 일시',
     COMPLETED_AT                DATETIME(6)     NULL COMMENT '작업 수행 종료 일시',
@@ -621,11 +651,11 @@ CREATE TABLE IF NOT EXISTS INQUIRY_PROCESSOR_TASK_HISTORY (
 
 -- 프로젝트별 Git 저장소 관리.
 CREATE TABLE IF NOT EXISTS GIT_REPOSITORY (
-    ID BIGINT NOT NULL COMMENT 'Git 저장소 ID',
+    ID BIGINT NOT NULL AUTO_INCREMENT COMMENT 'Git 저장소 ID',
     PROJECT_ID BIGINT NOT NULL COMMENT '프로젝트 ID',
     REPOSITORY_NAME VARCHAR(200) NOT NULL COMMENT 'Git 저장소명',
     REPOSITORY_URL VARCHAR(1000) NOT NULL COMMENT '원격 Git 저장소 주소',
-    LOCAL_PATH VARCHAR(1000) NOT NULL COMMENT '로컬 Git 저장소 경로',
+    LOCAL_PATH VARCHAR(1000) NULL COMMENT '로컬 Git 저장소 경로',
     DEV_BRANCH VARCHAR(255) NULL COMMENT '개발 환경 브랜치명',
     PROD_BRANCH VARCHAR(255) NOT NULL COMMENT '운영 환경 브랜치명',
     CURRENT_BRANCH VARCHAR(255) NULL COMMENT '현재 로컬 브랜치명',
@@ -648,7 +678,7 @@ CREATE TABLE IF NOT EXISTS GIT_REPOSITORY (
 
 -- Git 작업 당시의 저장소 설정과 clone 결과를 남긴다.
 CREATE TABLE IF NOT EXISTS GIT_HISTORY (
-    ID BIGINT NOT NULL COMMENT 'Git 작업 이력 ID',
+    ID BIGINT NOT NULL AUTO_INCREMENT COMMENT 'Git 작업 이력 ID',
     PROJECT_ID BIGINT NOT NULL COMMENT '프로젝트 ID',
     GIT_REPOSITORY_ID BIGINT NOT NULL COMMENT 'Git 저장소 ID',
     INQUIRY_PROCESSOR_ID BIGINT NULL COMMENT '관련 문의 처리 작업 ID',
@@ -701,10 +731,11 @@ ALTER TABLE GIT_HISTORY
 -- AGENT_ACCOUNT : 사용자별 AI 계정 관리
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_ACCOUNT (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 계정 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 계정 ID',
     USER_ID                 BIGINT          NOT NULL COMMENT '계정 소유 사용자 ID',
     AGENT_TYPE              VARCHAR(30)     NOT NULL COMMENT 'AI 에이전트 유형: CODEX, CLAUDE_CODE',
     ACCOUNT_NAME            VARCHAR(125)    NOT NULL COMMENT '계정 표시명',
+    ACCOUNT_SCOPE           VARCHAR(30)     NOT NULL DEFAULT 'PERSONAL' COMMENT '계정 사용 범위: COMPANY(회사 공통), PERSONAL(개인)',
     ACCOUNT_EMAIL           VARCHAR(255)    NULL COMMENT '인증 계정 이메일',
     ACCOUNT_PATH            VARCHAR(500)    NOT NULL COMMENT '계정별 인증 데이터 저장 경로',
     AUTH_TYPE               VARCHAR(30)     NULL COMMENT '계정 인증 방식',
@@ -748,6 +779,7 @@ CREATE TABLE IF NOT EXISTS AGENT_ACCOUNT (
   COMMENT = '사용자별 AI 계정 및 인증 상태 관리';
 
 ALTER TABLE AGENT_ACCOUNT
+    ADD COLUMN IF NOT EXISTS ACCOUNT_SCOPE VARCHAR(30) NOT NULL DEFAULT 'PERSONAL' COMMENT '계정 사용 범위: COMPANY(회사 공통), PERSONAL(개인)' AFTER ACCOUNT_NAME,
     ADD COLUMN IF NOT EXISTS ACCESS_TOKEN LONGTEXT NULL COMMENT '암호화한 접근 토큰',
     ADD COLUMN IF NOT EXISTS ACCESS_TOKEN_AT DATETIME(6) NULL COMMENT '접근 토큰 기록 일시',
     ADD COLUMN IF NOT EXISTS REFRESH_TOKEN LONGTEXT NULL COMMENT '암호화한 갱신 토큰',
@@ -760,9 +792,9 @@ ALTER TABLE AGENT_ACCOUNT
 -- 사용자 및 AI 계정은 실행 단위에서 관리
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_SESSION (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 대화 세션 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 대화 세션 ID',
     PROJECT_ID              BIGINT          NULL COMMENT '대상 프로젝트 ID',
-    INQUIRY_ID              BIGINT          NULL COMMENT '대상 문의 ID',
+    INQUIRY_CATEGORY_ID     BIGINT          NULL COMMENT '문의 카테고리 ID',
     EXTERNAL_SESSION_ID     VARCHAR(255)    NULL COMMENT '외부 AI 에이전트 세션 식별자',
     AGENT_TYPE              VARCHAR(30)  NULL COMMENT '기본 AI 에이전트 유형',
     TITLE                   VARCHAR(125)    NOT NULL COMMENT '대화 세션 제목',
@@ -782,15 +814,8 @@ CREATE TABLE IF NOT EXISTS AGENT_SESSION (
         FOREIGN KEY (PROJECT_ID)
         REFERENCES PROJECT (ID),
 
-    CONSTRAINT FK_AGENT_SESSION_INQUIRY
-        FOREIGN KEY (INQUIRY_ID)
-        REFERENCES INQUIRY (ID),
-
     INDEX IDX_AGENT_SESSION_PROJECT
-        (PROJECT_ID, LAST_MESSAGE_AT),
-
-    INDEX IDX_AGENT_SESSION_INQUIRY
-        (INQUIRY_ID, LAST_MESSAGE_AT)
+        (PROJECT_ID, LAST_MESSAGE_AT)
 
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
@@ -798,7 +823,15 @@ CREATE TABLE IF NOT EXISTS AGENT_SESSION (
   COMMENT = 'AI 대화 세션 관리';
 
 ALTER TABLE AGENT_SESSION
-    ADD COLUMN IF NOT EXISTS AGENT_TYPE VARCHAR(30) NULL COMMENT '기본 AI 에이전트 유형';
+    ADD COLUMN IF NOT EXISTS AGENT_TYPE VARCHAR(30) NULL COMMENT '기본 AI 에이전트 유형',
+    ADD COLUMN IF NOT EXISTS INQUIRY_CATEGORY_ID BIGINT NULL COMMENT '문의 카테고리 ID' AFTER PROJECT_ID,
+    ADD CONSTRAINT FK_AGENT_SESSION_INQUIRY_CATEGORY
+        FOREIGN KEY IF NOT EXISTS FK_AGENT_SESSION_INQUIRY_CATEGORY (INQUIRY_CATEGORY_ID) REFERENCES INQUIRY_CATEGORY (ID);
+
+ALTER TABLE INQUIRY_PROCESSOR
+    ADD COLUMN IF NOT EXISTS AGENT_SESSION_ID BIGINT NULL COMMENT '문의 작업 AI 대화 세션 ID' AFTER INQUIRY_ID,
+    ADD CONSTRAINT FK_INQUIRY_PROCESSOR_AGENT_SESSION
+        FOREIGN KEY IF NOT EXISTS FK_INQUIRY_PROCESSOR_AGENT_SESSION (AGENT_SESSION_ID) REFERENCES AGENT_SESSION (ID);
 
 
 -- ============================================================
@@ -808,13 +841,13 @@ ALTER TABLE AGENT_SESSION
 -- STATUS         : PENDING, RUNNING, COMPLETED, FAILED
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_EXECUTION (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 실행 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 실행 ID',
     AGENT_SESSION_ID        BIGINT          NOT NULL COMMENT 'AI 대화 세션 ID',
     AGENT_ACCOUNT_ID        BIGINT          NOT NULL COMMENT '실행 AI 계정 ID',
     INQUIRY_PROCESSOR_ID    BIGINT          NULL COMMENT '관련 문의 처리 작업 ID',
     USER_ID                 BIGINT          NOT NULL COMMENT 'AI 실행 요청 사용자 ID',
     EXECUTION_TYPE          VARCHAR(30)     NOT NULL COMMENT 'AI 실행 유형',
-    STATUS                  VARCHAR(30)     NOT NULL DEFAULT 'PENDING' COMMENT 'AI 실행 상태',
+    STATUS                  VARCHAR(30)     NOT NULL DEFAULT 'REQUESTED' COMMENT 'AI 실행 상태: REQUESTED(요청 접수), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), CANCELLED(취소)',
     MODEL                   VARCHAR(100)    NULL COMMENT '실행 시 사용한 AI 모델',
     REASONING_EFFORT        VARCHAR(30)     NULL COMMENT '실행 시 적용한 추론 수준',
     INPUT_TOKENS            BIGINT          NULL COMMENT '입력 토큰 사용량',
@@ -880,13 +913,16 @@ CREATE TABLE IF NOT EXISTS AGENT_EXECUTION (
 -- 작업 차수의 분석 보고서는 AGENT_EXECUTION.INQUIRY_PROCESSOR_ID로 조회
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_SESSION_MESSAGE (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 대화 메시지 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 대화 메시지 ID',
     AGENT_SESSION_ID        BIGINT          NOT NULL COMMENT 'AI 대화 세션 ID',
     AGENT_EXECUTION_ID      BIGINT          NULL COMMENT '관련 AI 실행 ID',
     ROLE                    VARCHAR(30)     NOT NULL COMMENT '메시지 작성 주체',
     MESSAGE_TYPE            VARCHAR(30)     NOT NULL COMMENT '메시지 유형',
     CONTENT                 LONGTEXT        NOT NULL COMMENT '보안 정책이 적용된 메시지 내용',
     STRUCTURED_DATA         JSON            NULL COMMENT '보안 정책이 적용된 구조화 응답 데이터',
+    INPUT_TOKENS            BIGINT          NULL COMMENT '입력 토큰 사용량',
+    CACHED_INPUT_TOKENS     BIGINT          NULL COMMENT '캐시된 입력 토큰 사용량',
+    OUTPUT_TOKENS           BIGINT          NULL COMMENT '출력 토큰 사용량',
     CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
     CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
 
@@ -912,15 +948,36 @@ CREATE TABLE IF NOT EXISTS AGENT_SESSION_MESSAGE (
   COLLATE = utf8mb4_unicode_ci
   COMMENT = 'AI 대화 및 분석 결과 메시지 관리';
 
+ALTER TABLE AGENT_SESSION_MESSAGE
+    ADD COLUMN IF NOT EXISTS INPUT_TOKENS BIGINT NULL COMMENT '입력 토큰 사용량' AFTER STRUCTURED_DATA,
+    ADD COLUMN IF NOT EXISTS CACHED_INPUT_TOKENS BIGINT NULL COMMENT '캐시된 입력 토큰 사용량' AFTER INPUT_TOKENS,
+    ADD COLUMN IF NOT EXISTS OUTPUT_TOKENS BIGINT NULL COMMENT '출력 토큰 사용량' AFTER CACHED_INPUT_TOKENS;
+
+
+-- ============================================================
+-- AGENT_SESSION_MESSAGE_FILE : AI 대화 메시지별 첨부파일 관리
+-- ============================================================
+CREATE TABLE IF NOT EXISTS AGENT_SESSION_MESSAGE_FILE (
+    ID                       BIGINT NOT NULL AUTO_INCREMENT COMMENT 'AI 대화 메시지 첨부 ID',
+    AGENT_SESSION_MESSAGE_ID BIGINT NOT NULL COMMENT '첨부를 보낸 AI 대화 메시지 ID',
+    FILE_ID                  BIGINT NOT NULL COMMENT '첨부파일 ID',
+    CREATED_BY               VARCHAR(255) NOT NULL COMMENT '등록자',
+    CREATED_AT               DATETIME(6) NOT NULL COMMENT '등록일시',
+    UPDATED_BY               VARCHAR(255) NULL COMMENT '수정자',
+    UPDATED_AT               DATETIME(6) NULL COMMENT '수정일시',
+    PRIMARY KEY (ID),
+    UNIQUE KEY UK_AGENT_SESSION_MESSAGE_FILE (AGENT_SESSION_MESSAGE_ID, FILE_ID),
+    KEY IDX_AGENT_SESSION_MESSAGE_FILE_FILE (FILE_ID),
+    CONSTRAINT FK_AGENT_SESSION_MESSAGE_FILE_MESSAGE FOREIGN KEY (AGENT_SESSION_MESSAGE_ID) REFERENCES AGENT_SESSION_MESSAGE (ID),
+    CONSTRAINT FK_AGENT_SESSION_MESSAGE_FILE_FILE FOREIGN KEY (FILE_ID) REFERENCES `FILE` (ID)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'AI 대화 메시지별 첨부파일 관리';
 
 -- ============================================================
 -- AGENT_EXECUTION_FILE : AI 실행 파일 관리
---
 -- FILE_TYPE : INPUT, OUTPUT
--- FILE_ID 외래 키는 파일 스키마 확정 후 추가
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_EXECUTION_FILE (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 실행 파일 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 실행 파일 ID',
     AGENT_EXECUTION_ID      BIGINT          NOT NULL COMMENT 'AI 실행 ID',
     FILE_ID                 BIGINT          NOT NULL COMMENT '첨부파일 ID',
     FILE_TYPE               VARCHAR(30)     NOT NULL COMMENT '실행 파일 유형',
@@ -956,7 +1013,7 @@ CREATE TABLE IF NOT EXISTS AGENT_EXECUTION_FILE (
 -- SCOPE_TYPE : GLOBAL, PROJECT
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 지침 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 지침 ID',
     OWNER_TYPE              VARCHAR(30)     NOT NULL COMMENT '지침 소유 유형: COMPANY(회사), PERSONAL(개인)',
     SCOPE_TYPE              VARCHAR(30)     NOT NULL COMMENT '지침 적용 범위: GLOBAL(전체), PROJECT(프로젝트)',
     USER_ID                 BIGINT          NULL COMMENT '개인 지침 소유 사용자 ID, 회사 지침은 NULL',
@@ -1000,7 +1057,7 @@ CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION (
 -- AGENT_INSTRUCTION_PROJECT : 프로젝트 지침 N:M 적용 관계
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION_PROJECT (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 지침 프로젝트 적용 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 지침 프로젝트 적용 ID',
     AGENT_INSTRUCTION_ID    BIGINT          NOT NULL COMMENT 'AI 지침 ID',
     PROJECT_ID              BIGINT          NOT NULL COMMENT '적용 프로젝트 ID',
     CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
@@ -1035,7 +1092,7 @@ CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION_PROJECT (
 -- 물리 FK 미설정
 -- ============================================================
 CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION_HISTORY (
-    ID                      BIGINT          NOT NULL COMMENT 'AI 지침 이력 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'AI 지침 이력 ID',
     AGENT_INSTRUCTION_ID    BIGINT          NOT NULL COMMENT '원본 AI 지침 ID',
     USER_ID                 BIGINT          NULL COMMENT '개인 지침 소유 사용자 ID',
     OWNER_TYPE              VARCHAR(30)     NOT NULL COMMENT '변경 시점 지침 소유 유형',
@@ -1080,7 +1137,7 @@ CREATE TABLE IF NOT EXISTS AGENT_INSTRUCTION_HISTORY (
 -- 프로젝트 정책은 전체 공통 정책을 완화할 수 없음
 -- ============================================================
 CREATE TABLE IF NOT EXISTS GUARDRAIL_RULE (
-    ID                      BIGINT          NOT NULL COMMENT 'Guardrail 정책 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'Guardrail 정책 ID',
     PROJECT_ID              BIGINT          NULL COMMENT '정책 적용 프로젝트 ID, NULL이면 전체 공통',
     RULE_CODE               VARCHAR(100)    NOT NULL COMMENT '보안 정책 코드',
     RULE_NAME               VARCHAR(125)    NOT NULL COMMENT '보안 정책명',
@@ -1130,7 +1187,7 @@ CREATE TABLE IF NOT EXISTS GUARDRAIL_RULE (
 -- 비밀번호, API Key 등 복원 불가 데이터는 원본 미저장
 -- ============================================================
 CREATE TABLE IF NOT EXISTS GUARDRAIL_MAPPING (
-    ID                      BIGINT          NOT NULL COMMENT '민감정보 치환 매핑 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT '민감정보 치환 매핑 ID',
     GUARDRAIL_RULE_ID       BIGINT          NOT NULL COMMENT '적용 Guardrail 정책 ID',
     AGENT_SESSION_ID        BIGINT          NOT NULL COMMENT '매핑 적용 AI 대화 세션 ID',
     ORIGINAL_HASH           VARCHAR(128)    NOT NULL COMMENT '민감정보 원본 검색용 HMAC',
@@ -1181,7 +1238,7 @@ CREATE TABLE IF NOT EXISTS GUARDRAIL_MAPPING (
 -- 물리 FK 미설정
 -- ============================================================
 CREATE TABLE IF NOT EXISTS GUARDRAIL_HISTORY (
-    ID                      BIGINT          NOT NULL COMMENT 'Guardrail 정책 이력 ID',
+    ID                      BIGINT          NOT NULL AUTO_INCREMENT COMMENT 'Guardrail 정책 이력 ID',
     GUARDRAIL_RULE_ID       BIGINT          NOT NULL COMMENT '원본 Guardrail 정책 ID',
     PROJECT_ID              BIGINT          NULL COMMENT '정책 적용 프로젝트 ID',
     RULE_CODE               VARCHAR(100)    NOT NULL COMMENT '변경 시점 보안 정책 코드',

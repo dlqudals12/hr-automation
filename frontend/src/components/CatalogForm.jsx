@@ -3,9 +3,10 @@ import { catalog, catalogDetail, saveCatalog } from '../api/catalog.js'
 import { catalogConfigs, catalogPayload } from '../interfaces/catalog.js'
 import { useAuth } from '../state/AuthContext.jsx'
 import ProjectGitPanel from './ProjectGitPanel.jsx'
+import ProjectSettingsPanel from './ProjectSettingsPanel.jsx'
 
 export default function CatalogForm({ type, item, readOnly = false, onClose, onSaved, onToggleUse }) {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const config = catalogConfigs[type]
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -78,9 +79,12 @@ export default function CatalogForm({ type, item, readOnly = false, onClose, onS
     {type === 'projects' && item && <nav className="project-dialog-tabs" aria-label="프로젝트 상세 메뉴">
       <button type="button" className={tab === 'basic' ? 'active' : ''} onClick={() => setTab('basic')}>기본 정보</button>
       <button type="button" className={tab === 'git' ? 'active' : ''} onClick={() => setTab('git')}>Git 저장소</button>
+      {!readOnly && user?.roleType === 'ADMIN' &&
+        <button type="button" className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>설정</button>}
     </nav>}
     <div className="prototype-modal-body">
-      {tab === 'git' && type === 'projects' && item ? <ProjectGitPanel projectId={item.id} readOnly={readOnly} /> : <>
+      {tab === 'settings' && type === 'projects' && item ? <ProjectSettingsPanel projectId={item.id} />
+        : tab === 'git' && type === 'projects' && item ? <ProjectGitPanel projectId={item.id} readOnly={readOnly} /> : <>
       {item && <div className="catalog-user-summary">
         <div><span>{config.label} ID</span><strong>{item.id}</strong></div>
         <div><span>{type === 'users' ? '로그인 ID' : config.label + '명'}</span>
@@ -107,9 +111,6 @@ export default function CatalogForm({ type, item, readOnly = false, onClose, onS
             minLength={field.minLength} autoComplete={field.type === 'password' ? 'new-password' : undefined}
             defaultValue={item?.[field.name] ?? ''} disabled={readOnly} />}</>}
       </label>)}
-      {type === 'users' && !item && <label>비밀번호 확인<input name="passwordConfirm" type="password"
-        minLength={12} autoComplete="new-password" required /></label>}
-      {type === 'users' && !item && <p className="catalog-password-note">비밀번호는 12자 이상으로 직접 지정합니다.</p>}
       </div>{error && <p className="error" role="alert">{error}</p>}</>}
     </div>
     <footer>{tab === 'basic' && onToggleUse && item && <button type="button" onClick={toggleUse} disabled={saving}>

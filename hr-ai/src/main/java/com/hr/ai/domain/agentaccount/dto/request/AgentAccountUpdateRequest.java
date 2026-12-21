@@ -1,5 +1,6 @@
 package com.hr.ai.domain.agentaccount.dto.request;
 
+import com.hr.core.data.model.entity.agent.AgentAccountScope;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -8,7 +9,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 본인 Agent 계정의 표시명을 수정한다.
+ * 본인 Agent 계정의 표시명과 사용 범위를 수정한다.
  */
 @Getter
 @Setter
@@ -23,4 +24,7 @@ public class AgentAccountUpdateRequest {
     @Size(max = 125)
     @Schema(description = "계정 표시명")
     private String accountName;
+
+    @Schema(description = "계정 사용 범위. COMPANY 또는 PERSONAL. 생략 시 기존 값 유지")
+    private AgentAccountScope accountScope;
 }

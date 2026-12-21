@@ -6,6 +6,7 @@ import com.hr.core.data.repository.user.UserRepository;
 import com.hr.auth.domain.user.dto.request.UserRequest;
 import com.hr.auth.domain.user.dto.request.UserUpdateRequest;
 import com.hr.auth.domain.user.dto.response.UserResponse;
+import com.hr.auth.domain.user.dto.response.UserOptionResponse;
 import com.hr.core.data.model.entity.user.Role;
 import com.hr.core.data.model.entity.user.User;
 import com.hr.core.data.model.entity.user.Team;
@@ -27,6 +28,16 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserAssignmentService userAssignmentService;
     private final PasswordEncoder passwordEncoder;
+
+    /**
+     * 사용자 선택 목록 조회
+     */
+    @Transactional(readOnly = true)
+    public List<UserOptionResponse> options() {
+        // 문의 담당자 선택에는 활성 사용자 ID와 이름만 제공한다.
+        return userRepository.findByUseYnTrueOrderByUserNameAscIdAsc()
+                .stream().map(UserOptionResponse::from).toList();
+    }
 
     /**
      * 사용자 목록 조회

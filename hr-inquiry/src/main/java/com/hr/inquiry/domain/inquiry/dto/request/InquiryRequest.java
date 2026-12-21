@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 문의 원문과 분류·담당 관계를 등록한다.
+ * 문의 원문과 프로젝트 정보를 등록한다.
  */
 @Getter
 @NoArgsConstructor
@@ -19,10 +19,6 @@ public class InquiryRequest {
     private Long projectId;
     @Schema(description = "고객사 담당자 ID")
     private Long customerManagerId;
-    @Schema(description = "카테고리 ID")
-    private Long categoryId;
-    @Schema(description = "내부 담당 사용자 ID")
-    private Long userId;
     @Size(max = 125)
     @Schema(description = "직접 입력할 수 있는 외부 문의 ID")
     private String externalCommunityId;

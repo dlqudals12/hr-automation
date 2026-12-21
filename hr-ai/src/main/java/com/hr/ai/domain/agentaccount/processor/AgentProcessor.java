@@ -1,7 +1,8 @@
 package com.hr.ai.domain.agentaccount.processor;
 
 import com.hr.ai.domain.agentaccount.dto.AgentAuthSnapshot;
-import com.hr.ai.domain.agentaccount.dto.AgentCategoryDto;
+import com.hr.ai.domain.analysis.dto.CategoryAnalysisRequest;
+import com.hr.ai.domain.analysis.dto.InquiryAnalysisRequest;
 import com.hr.ai.domain.agentaccount.dto.AgentDeviceCode;
 import com.hr.ai.domain.agentaccount.dto.AgentUsageSnapshot;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
@@ -10,7 +11,7 @@ import com.hr.core.data.model.entity.agent.AgentType;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Agent별 계정 인증을 시작하고 저장된 결과를 확인한다.
@@ -25,11 +26,11 @@ public interface AgentProcessor {
 
     AgentUsageSnapshot usage(Path accountHome, String accountId);
 
-    AgentResponse<Long> inquiryCategoryAnalysis(
-            String accessToken, Long projectId, String sessionId, String workDirectory, List<AgentCategoryDto> categories, String title, String contents, String addContents);
+    AgentResponse<Long> inquiryCategoryAnalysis(CategoryAnalysisRequest request);
 
-    AgentResponse<InquiryAnalysisResponse> inquiryAnalysis(
-            String accessToken, Long inquiryId, String sessionId, String workDirectory, String title, String contents, String addContents);
+    AgentResponse<InquiryAnalysisResponse> inquiryAnalysis(InquiryAnalysisRequest request);
+
+    AgentResponse<String> chat(InquiryAnalysisRequest request, Consumer<String> onSessionOpened);
 
     void release(Path accountHome);
 

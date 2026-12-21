@@ -2,6 +2,7 @@ package com.hr.core.data.repository.inquiry;
 
 import com.hr.core.data.model.entity.inquiry.InquiryStatus;
 import com.hr.core.data.model.entity.inquiry.InquiryScope;
+import com.hr.core.data.dto.InquirySearchCondition;
 import com.hr.core.data.dto.response.InquiryListResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,8 +13,7 @@ import java.util.Map;
  */
 public interface InquiryRepositoryCustom {
 
-    Page<InquiryListResponse> search(InquiryScope scope, Long userId, Long groupId,
-                                     Long projectId, InquiryStatus inquiryStatus, String keyword, Pageable pageable);
+    Page<InquiryListResponse> search(InquirySearchCondition condition, Pageable pageable);
 
     Map<InquiryStatus, Long> statusCounts();
 }

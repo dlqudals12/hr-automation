@@ -1,12 +1,8 @@
 package com.hr.core.data.model.entity.project;
 
 import com.hr.core.data.model.entity.BaseEntity;
-import com.hr.core.data.model.entity.IdGenerator;
 import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.hibernate.annotations.Comment;
 
 import java.time.LocalDateTime;
@@ -14,14 +10,17 @@ import java.time.LocalDateTime;
 /**
  * 프로젝트에 등록한 원격 저장소와 로컬 복제 상태를 관리한다.
  */
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "GIT_REPOSITORY")
 @Comment("프로젝트별 Git 저장소 연동 관리")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Builder
+@AllArgsConstructor
 public class GitRepository extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("Git 저장소 ID")
     private Long id;
@@ -39,7 +38,7 @@ public class GitRepository extends BaseEntity {
     @Comment("원격 Git 저장소 주소")
     private String repositoryUrl;
 
-    @Column(name = "LOCAL_PATH", nullable = false, unique = true, length = 1000)
+    @Column(name = "LOCAL_PATH", unique = true, length = 1000)
     @Comment("로컬 Git 저장소 경로")
     private String localPath;
 
@@ -62,7 +61,8 @@ public class GitRepository extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "SYNC_STATUS", nullable = false, length = 30)
     @Comment("저장소 동기화 상태")
-    private GitSyncStatus syncStatus;
+    @Builder.Default
+    private GitSyncStatus syncStatus = GitSyncStatus.NOT_CLONED;
 
     @Column(name = "LAST_SYNCED_AT")
     @Comment("마지막 동기화 성공 일시")
@@ -74,29 +74,13 @@ public class GitRepository extends BaseEntity {
 
     @Column(name = "SORT_ORDER", nullable = false)
     @Comment("정렬 순서")
-    private Integer sortOrder;
+    @Builder.Default
+    private Integer sortOrder = 0;
 
     @Column(name = "USE_YN", nullable = false)
     @Comment("사용 여부")
-    private Boolean useYn;
-
-    /**
-     * Git 저장소 등록
-     */
-    @Builder
-    public GitRepository(Project project, String repositoryName, String repositoryUrl, String localPath,
-                         String devBranch, String prodBranch, String description, Integer sortOrder) {
-        this.project = project;
-        this.repositoryName = repositoryName;
-        this.repositoryUrl = repositoryUrl;
-        this.localPath = localPath;
-        this.devBranch = devBranch;
-        this.prodBranch = prodBranch;
-        this.description = description;
-        this.sortOrder = sortOrder == null ? 0 : sortOrder;
-        this.syncStatus = GitSyncStatus.NOT_CLONED;
-        this.useYn = true;
-    }
+    @Builder.Default
+    private Boolean useYn = true;
 
     /**
      * Git 저장소 설정 수정
@@ -121,7 +105,8 @@ public class GitRepository extends BaseEntity {
     /**
      * Clone 시작
      */
-    public void startClone() {
+    public void startClone(String localPath) {
+        this.localPath = localPath;
         this.syncStatus = GitSyncStatus.CLONING;
     }
 
@@ -142,14 +127,4 @@ public class GitRepository extends BaseEntity {
         this.syncStatus = GitSyncStatus.FAILED;
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

@@ -1,13 +1,13 @@
 package com.hr.core.data.model.entity.agent;
 
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import com.hr.core.data.model.entity.user.User;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 public class AgentAccount extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("AI 계정 ID")
     private Long id;
@@ -51,6 +52,11 @@ public class AgentAccount extends BaseEntity {
     @Column(name = "ACCOUNT_NAME", nullable = false, length = 125)
     @Comment("계정 표시명")
     private String accountName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ACCOUNT_SCOPE", nullable = false, length = 30)
+    @Comment("계정 사용 범위: COMPANY(회사 공통), PERSONAL(개인)")
+    private AgentAccountScope accountScope;
 
     @Column(name = "ACCOUNT_EMAIL", length = 255)
     @Comment("인증 계정 이메일")
@@ -121,20 +127,24 @@ public class AgentAccount extends BaseEntity {
      * Agent 계정 생성
      */
     @Builder
-    public AgentAccount(User user, AgentType agentType, String accountName, String accountPath) {
+    public AgentAccount(User user, AgentType agentType, String accountName, String accountPath,
+                        AgentAccountScope accountScope) {
         this.user = user;
         this.agentType = agentType;
         this.accountName = accountName;
         this.accountPath = accountPath;
+        this.accountScope = accountScope == null ? AgentAccountScope.PERSONAL : accountScope;
         this.authStatus = AgentAuthStatus.UNAUTHENTICATED;
         this.useYn = true;
     }
 
     /**
-     * 계정 표시명 수정
+     * 계정 표시명과 사용 범위 수정
      */
-    public void rename(String accountName) {
+    public void update(String accountName, AgentAccountScope accountScope) {
+        // 등록한 계정의 표시명과 분석에서 사용할 범위를 갱신한다.
         this.accountName = accountName;
+        this.accountScope = accountScope;
     }
 
     /**
@@ -219,15 +229,4 @@ public class AgentAccount extends BaseEntity {
         this.authCheckedAt = LocalDateTime.now();
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

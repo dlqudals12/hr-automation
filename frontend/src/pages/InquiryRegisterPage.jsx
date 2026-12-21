@@ -5,7 +5,7 @@ import { inquiryApi } from '../api/inquiry.js'
 import { WorkModal, WorkTitle } from '../components/WorkUi.jsx'
 import { useAuth } from '../state/AuthContext.jsx'
 
-const empty = { customerId: '', projectId: '', customerManagerId: '', categoryId: '', userId: '',
+const empty = { customerId: '', projectId: '', customerManagerId: '',
   externalCommunityId: '', title: '', content: '' }
 
 /** 프로토타입 등록 양식에 실제 문의 등록 API를 연결한다. */
@@ -14,12 +14,14 @@ export default function InquiryRegisterPage({ modal = false, onClose }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [form, setForm] = useState(empty)
-  const customers = useQuery({ queryKey: ['customers', user?.id], queryFn: () => inquiryApi.customers(token) })
-  const projects = useQuery({ queryKey: ['projects', user?.id], queryFn: () => inquiryApi.projects(token) })
-  const categories = useQuery({ queryKey: ['inquiry-categories', user?.id], queryFn: () => inquiryApi.categories(token) })
-  const users = useQuery({ queryKey: ['users', user?.id], queryFn: () => inquiryApi.users(token) })
+  const [files, setFiles] = useState([])
+  const customers = useQuery({ queryKey: ['active-customers', user?.id],
+    queryFn: () => inquiryApi.customers(token, { useYn: true }) })
+  const projects = useQuery({ queryKey: ['active-projects', user?.id, form.customerId],
+    queryFn: () => inquiryApi.projects(token, { customerId: form.customerId, useYn: true }),
+    enabled: Boolean(form.customerId) })
   const register = useMutation({
-    mutationFn: payload => inquiryApi.register(token, payload),
+    mutationFn: ({ payload, attachments }) => inquiryApi.register(token, payload, attachments),
     onSuccess: result => {
       queryClient.invalidateQueries({ queryKey: ['inquiries'] })
       queryClient.invalidateQueries({ queryKey: ['inquiry-dashboard'] })
@@ -27,36 +29,45 @@ export default function InquiryRegisterPage({ modal = false, onClose }) {
       navigate(`/inquiries/all/${result.inquiryId}`)
     }
   })
-  const filteredProjects = (projects.data || []).filter(item => item.useYn &&
-    (!form.customerId || String(item.customerId) === String(form.customerId)))
 
   function update(name, value) { setForm(current => ({ ...current, [name]: value })) }
   function submit(event) {
     event.preventDefault()
-    register.mutate({ projectId: form.projectId, customerManagerId: form.customerManagerId || null,
-      categoryId: form.categoryId || null, userId: form.userId || null,
-      externalCommunityId: form.externalCommunityId.trim() || null,
-      title: form.title.trim(), content: form.content.trim() })
+    if (register.isPending) return
+    register.mutate({
+      payload: { projectId: form.projectId, customerManagerId: form.customerManagerId || null,
+        externalCommunityId: form.externalCommunityId.trim() || null,
+        title: form.title.trim(), content: form.content.trim() },
+      attachments: files
+    })
   }
 
   const formElement = <form id="inquiry-register-form" className="prototype-form-grid" onSubmit={submit}>
     <label>고객사 *<select required value={form.customerId} onChange={event => setForm(current => ({ ...current, customerId: event.target.value, projectId: '' }))}>
-      <option value="">선택</option>{(customers.data || []).filter(item => item.useYn).map(item =>
+      <option value="">선택</option>{(customers.data || []).map(item =>
         <option key={item.id} value={item.id}>{item.customerName}</option>)}</select></label>
     <label>프로젝트 *<select required value={form.projectId} onChange={event => update('projectId', event.target.value)}>
-      <option value="">선택</option>{filteredProjects.map(item => <option key={item.id} value={item.id}>{item.projectName}</option>)}</select></label>
-    <label>담당자<select value={form.userId} onChange={event => update('userId', event.target.value)}>
-      <option value="">미지정</option>{(users.data || []).filter(item => item.useYn).map(item =>
-        <option key={item.id} value={item.id}>{item.userName}</option>)}</select></label>
-    <label>카테고리<select value={form.categoryId} onChange={event => update('categoryId', event.target.value)}>
-      <option value="">미분류</option>{(categories.data || []).map(item =>
-        <option key={item.id} value={item.id}>{item.categoryName}</option>)}</select></label>
+      <option value="">선택</option>{(projects.data || []).map(item => <option key={item.id} value={item.id}>{item.projectName}</option>)}</select></label>
+    <label>담당자<input readOnly value={user?.userName || user?.loginId || '등록자'} /></label>
     <label className="span-two">외부 문의 ID<input maxLength="125" value={form.externalCommunityId}
       onChange={event => update('externalCommunityId', event.target.value)} placeholder="있는 경우 입력" /></label>
     <label className="span-two">문의 제목 *<input required maxLength="125" value={form.title}
       onChange={event => update('title', event.target.value)} /></label>
     <label className="span-two">문의 내용 *<textarea required rows="6" value={form.content}
       onChange={event => update('content', event.target.value)} /></label>
+    <div className="span-two">
+      <label>첨부파일<input type="file" multiple disabled={register.isPending} onChange={event => {
+        const selected = Array.from(event.target.files)
+        setFiles(current => [...current, ...selected])
+        event.target.value = ''
+      }} /></label>
+      <p className="prototype-muted">첨부를 포함한 등록 요청은 최대 20MB입니다.</p>
+      {files.length > 0 && <ul>{files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`}>
+        {file.name}{' '}
+        <button type="button" aria-label={`${file.name} 첨부 제거`} disabled={register.isPending}
+          onClick={() => setFiles(current => current.filter((_, position) => position !== index))}>제거</button>
+      </li>)}</ul>}
+    </div>
     {register.error && <p className="error span-two" role="alert">{register.error.message}</p>}
     {(customers.error || projects.error) && <p className="error span-two" role="alert">고객사 또는 프로젝트를 불러오지 못했습니다.</p>}
   </form>

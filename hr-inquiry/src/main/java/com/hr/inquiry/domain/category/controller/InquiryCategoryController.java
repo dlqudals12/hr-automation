@@ -38,8 +38,8 @@ public class InquiryCategoryController {
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping
     public SuccessResponse<Page<InquiryCategoryResponse>> categories(
-            @RequestParam(name = "keyword", required = false) String keyword, @RequestParam(name = "useYn", required = false) Boolean useYn,
-            @RequestParam(name = "page", defaultValue = "0") int page, @RequestParam(name = "size", defaultValue = "20") int size) {
+            @RequestParam(required = false) String keyword, @RequestParam(required = false) Boolean useYn,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return SuccessResponse.of(inquiryCategoryService.categories(keyword, useYn, PageRequest.of(page, size)));
     }
 

@@ -1,13 +1,14 @@
 package com.hr.core.data.model.entity.inquiry;
 
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import com.hr.core.data.model.entity.user.User;
+import com.hr.core.data.model.entity.agent.AgentSession;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -37,6 +38,7 @@ import java.util.List;
 public class InquiryProcessor extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("문의 처리 작업 ID")
     private Long id;
@@ -45,6 +47,11 @@ public class InquiryProcessor extends BaseEntity {
     @JoinColumn(name = "INQUIRY_ID", nullable = false)
     @Comment("문의 ID")
     private Inquiry inquiry;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "AGENT_SESSION_ID")
+    @Comment("문의 작업 AI 대화 세션 ID")
+    private AgentSession agentSession;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "USER_ID", nullable = false)
@@ -73,6 +80,10 @@ public class InquiryProcessor extends BaseEntity {
     @Comment("작업 수행 결과")
     private String resultContent;
 
+    @Column(name = "ANALYSIS_FAILURE_REASON", length = 500)
+    @Comment("문의 분석 실패 사유")
+    private String analysisFailureReason;
+
     @Column(name = "PUSH_STATUS", length = 30)
     @Comment("Git Push 처리 상태")
     private String pushStatus;
@@ -96,6 +107,14 @@ public class InquiryProcessor extends BaseEntity {
     }
 
     /**
+     * 문의 작업 AI 세션 연결
+     */
+    public void connectAgentSession(AgentSession agentSession) {
+        // 차수에서 분석과 작업에 사용한 대화를 다시 열 수 있게 한다.
+        this.agentSession = agentSession;
+    }
+
+    /**
      * 작업 실행 조건 수정
      */
     public void updateExecution(List<String> conditions, String content) {
@@ -109,6 +128,26 @@ public class InquiryProcessor extends BaseEntity {
     public void completeAnalysis() {
         // 분석 보고서는 AI 메시지에 저장하고 차수에는 진행 상태만 남긴다.
         this.status = ProcessorStatus.READY;
+    }
+
+    /**
+     * 분석 재시작
+     */
+    public void restartAnalysis() {
+        // 같은 차수의 새 시도에는 이전 실패 상태를 남기지 않는다.
+        this.analysisFailureReason = null;
+        this.completedAt = null;
+        this.status = ProcessorStatus.ANALYZING;
+    }
+
+    /**
+     * 분석 실패 기록
+     */
+    public void failAnalysis(String reason) {
+        // 준비나 AI 호출이 실패한 단계의 사유를 차수에 남긴다.
+        this.analysisFailureReason = reason;
+        this.status = ProcessorStatus.FAILED;
+        this.completedAt = LocalDateTime.now();
     }
 
     /**
@@ -128,15 +167,4 @@ public class InquiryProcessor extends BaseEntity {
         this.completedAt = completedAt;
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

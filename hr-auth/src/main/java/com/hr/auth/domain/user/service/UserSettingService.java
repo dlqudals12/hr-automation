@@ -47,8 +47,8 @@ public class UserSettingService {
         UserSetting setting = userSettingRepository.findByUser_Id(userId)
                 .orElseGet(() -> UserSetting.builder().user(user).build());
 
-        // 입력된 화면·AI 기본값을 Entity에 적용한다.
-        setting.update(request.getTheme(), request.getAgentType(), request.getModel(), request.getReasoningEffort());
+        // 화면과 모델 설정만 반영해 별도로 저장한 Agent 선택을 보존한다.
+        setting.update(request.getTheme(), request.getModel(), request.getReasoningEffort());
 
         // 새 설정과 기존 설정 모두 같은 저장 경로를 사용한다.
         userSettingRepository.save(setting);

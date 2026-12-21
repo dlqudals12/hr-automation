@@ -35,6 +35,8 @@ public class QAgentAccount extends EntityPathBase<AgentAccount> {
 
     public final StringPath accountPath = createString("accountPath");
 
+    public final EnumPath<AgentAccountScope> accountScope = createEnum("accountScope", AgentAccountScope.class);
+
     public final EnumPath<AgentType> agentType = createEnum("agentType", AgentType.class);
 
     public final DateTimePath<java.time.LocalDateTime> authCheckedAt = createDateTime("authCheckedAt", java.time.LocalDateTime.class);

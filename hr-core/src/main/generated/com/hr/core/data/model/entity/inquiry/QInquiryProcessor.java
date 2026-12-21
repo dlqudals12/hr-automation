@@ -25,6 +25,10 @@ public class QInquiryProcessor extends EntityPathBase<InquiryProcessor> {
 
     public final com.hr.core.data.model.entity.QBaseEntity _super = new com.hr.core.data.model.entity.QBaseEntity(this);
 
+    public final com.hr.core.data.model.entity.agent.QAgentSession agentSession;
+
+    public final StringPath analysisFailureReason = createString("analysisFailureReason");
+
     public final DateTimePath<java.time.LocalDateTime> completedAt = createDateTime("completedAt", java.time.LocalDateTime.class);
 
     public final ListPath<String, StringPath> conditions = this.<String, StringPath>createList("conditions", String.class, StringPath.class, PathInits.DIRECT2);
@@ -77,6 +81,7 @@ public class QInquiryProcessor extends EntityPathBase<InquiryProcessor> {
 
     public QInquiryProcessor(Class<? extends InquiryProcessor> type, PathMetadata metadata, PathInits inits) {
         super(type, metadata, inits);
+        this.agentSession = inits.isInitialized("agentSession") ? new com.hr.core.data.model.entity.agent.QAgentSession(forProperty("agentSession"), inits.get("agentSession")) : null;
         this.inquiry = inits.isInitialized("inquiry") ? new QInquiry(forProperty("inquiry"), inits.get("inquiry")) : null;
         this.user = inits.isInitialized("user") ? new com.hr.core.data.model.entity.user.QUser(forProperty("user"), inits.get("user")) : null;
     }

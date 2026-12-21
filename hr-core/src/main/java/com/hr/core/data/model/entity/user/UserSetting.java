@@ -1,16 +1,14 @@
 package com.hr.core.data.model.entity.user;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
 import com.hr.core.data.model.entity.agent.AgentType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Comment;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * 사용자별 화면 및 AI 기본 설정 Entity.
@@ -18,11 +16,13 @@ import org.hibernate.annotations.Comment;
 @Entity
 @Table(name = "USER_SETTING")
 @Comment("사용자별 화면 및 AI 기본 설정")
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserSetting extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("사용자 설정 ID")
     private Long id;
@@ -39,7 +39,7 @@ public class UserSetting extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "AGENT_TYPE", length = 30)
     @Comment("기본 AI 에이전트 유형")
-    private AgentType agentType;
+    private AgentType agentType = AgentType.CODEX;
 
     @Column(name = "MODEL", length = 100)
     @Comment("기본 AI 모델")
@@ -60,22 +60,18 @@ public class UserSetting extends BaseEntity {
     /**
      * 사용자 설정 수정
      */
-    public void update(String theme, AgentType agentType, String model, String reasoningEffort) {
+    public void update(String theme, String model, String reasoningEffort) {
+        // 화면과 모델 설정을 함께 갱신한다.
         this.theme = theme;
-        this.agentType = agentType;
         this.model = model;
         this.reasoningEffort = reasoningEffort;
     }
 
     /**
-     * 식별자 할당
+     * 기본 Agent 변경
      */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
+    public void changeAgentType(AgentType agentType) {
+        // Agent 화면은 기본 실행 유형만 변경한다.
+        this.agentType = agentType;
     }
 }

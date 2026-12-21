@@ -3,7 +3,10 @@ package com.hr.core.data.repository.inquiry;
 import com.hr.core.data.model.entity.inquiry.InquiryStatus;
 import com.hr.core.data.model.entity.inquiry.InquiryScope;
 import com.hr.core.data.model.entity.inquiry.QInquiry;
+import com.hr.core.data.model.entity.inquiry.QInquiryCategory;
 import com.hr.core.data.model.entity.project.QProject;
+import com.hr.core.data.model.entity.user.QUser;
+import com.hr.core.data.dto.InquirySearchCondition;
 import com.hr.core.data.dto.response.InquiryListResponse;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.Tuple;
@@ -20,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Map;
 import java.util.EnumMap;
+import java.time.LocalDate;
 
 /**
  * 문의 접근 범위와 검색 조건을 목록·건수 쿼리에 동일하게 적용한다.
@@ -31,21 +35,29 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
     private final JPAQueryFactory jpaQueryFactory;
     private final QInquiry inquiry = QInquiry.inquiry;
     private final QProject project = QProject.project;
+    private final QInquiryCategory category = QInquiryCategory.inquiryCategory;
+    private final QUser assignee = QUser.user;
 
     /**
      * 문의 목록 검색
      */
     @Override
-    public Page<InquiryListResponse> search(InquiryScope scope, Long userId, Long groupId,
-                                            Long projectId, InquiryStatus inquiryStatus, String keyword, Pageable pageable) {
+    public Page<InquiryListResponse> search(InquirySearchCondition condition, Pageable pageable) {
         // 필요한 목록 필드만 DTO로 조회해 Entity 노출을 막는다.
         List<InquiryListResponse> content = jpaQueryFactory
                 .select(Projections.bean(InquiryListResponse.class,
-                        inquiry.id, project.id.as("projectId"), inquiry.title, inquiry.inquiryStatus, inquiry.createdAt))
+                        inquiry.id, project.id.as("projectId"), project.customer.id.as("customerId"),
+                        category.id.as("categoryId"), assignee.id.as("userId"), inquiry.title,
+                        inquiry.inquiryStatus, inquiry.createdAt))
                 .from(inquiry)
                 .join(inquiry.project, project)
-                .where(inquiry.useYn.isTrue(), scopeEq(scope, userId, groupId),
-                        projectIdEq(projectId), inquiryStatusEq(inquiryStatus), keywordContains(keyword))
+                .leftJoin(inquiry.inquiryCategory, category)
+                .leftJoin(inquiry.user, assignee)
+                .where(inquiry.useYn.isTrue(), scopeEq(condition.getScope(), condition.getUserId(), condition.getGroupId()),
+                        customerIdEq(condition.getCustomerId()), projectIdEq(condition.getProjectId()),
+                        categoryIdEq(condition.getCategoryId()), assigneeIdEq(condition.getAssigneeId()),
+                        inquiryStatusEq(condition.getInquiryStatus()), keywordContains(condition.getKeyword()),
+                        receivedFrom(condition.getReceivedFrom()), receivedTo(condition.getReceivedTo()))
                 .orderBy(inquiry.id.desc())
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
@@ -56,8 +68,11 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
                 .select(inquiry.count())
                 .from(inquiry)
                 .join(inquiry.project, project)
-                .where(inquiry.useYn.isTrue(), scopeEq(scope, userId, groupId),
-                        projectIdEq(projectId), inquiryStatusEq(inquiryStatus), keywordContains(keyword))
+                .where(inquiry.useYn.isTrue(), scopeEq(condition.getScope(), condition.getUserId(), condition.getGroupId()),
+                        customerIdEq(condition.getCustomerId()), projectIdEq(condition.getProjectId()),
+                        categoryIdEq(condition.getCategoryId()), assigneeIdEq(condition.getAssigneeId()),
+                        inquiryStatusEq(condition.getInquiryStatus()), keywordContains(condition.getKeyword()),
+                        receivedFrom(condition.getReceivedFrom()), receivedTo(condition.getReceivedTo()))
                 .fetchOne()).orElse(0L);
 
         // 페이지 내용과 전체 건수를 함께 반환한다.
@@ -117,6 +132,27 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
     }
 
     /**
+     * 고객사 ID 조건
+     */
+    private BooleanExpression customerIdEq(Long customerId) {
+        return customerId == null ? null : project.customer.id.eq(customerId);
+    }
+
+    /**
+     * 카테고리 ID 조건
+     */
+    private BooleanExpression categoryIdEq(Long categoryId) {
+        return categoryId == null ? null : inquiry.inquiryCategory.id.eq(categoryId);
+    }
+
+    /**
+     * 담당자 ID 조건
+     */
+    private BooleanExpression assigneeIdEq(Long assigneeId) {
+        return assigneeId == null ? null : inquiry.user.id.eq(assigneeId);
+    }
+
+    /**
      * 문의 상태 조건
      */
     private BooleanExpression inquiryStatusEq(InquiryStatus inquiryStatus) {
@@ -128,5 +164,19 @@ public class InquiryRepositoryImpl implements InquiryRepositoryCustom {
      */
     private BooleanExpression keywordContains(String keyword) {
         return keyword == null || keyword.isBlank() ? null : inquiry.title.containsIgnoreCase(keyword.trim());
+    }
+
+    /**
+     * 접수 시작일 조건
+     */
+    private BooleanExpression receivedFrom(LocalDate from) {
+        return from == null ? null : inquiry.createdAt.goe(from.atStartOfDay());
+    }
+
+    /**
+     * 접수 종료일 조건
+     */
+    private BooleanExpression receivedTo(LocalDate to) {
+        return to == null ? null : inquiry.createdAt.lt(to.plusDays(1).atStartOfDay());
     }
 }

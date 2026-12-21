@@ -1,12 +1,12 @@
 package com.hr.core.data.model.entity.inquiry;
 
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,6 +32,7 @@ import java.time.LocalDateTime;
 public class InquiryProcessorTask extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("개별 작업 ID")
     private Long id;
@@ -51,7 +52,7 @@ public class InquiryProcessorTask extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "STATUS", nullable = false, length = 30)
-    @Comment("개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행)")
+    @Comment("개별 작업 상태: PENDING(대기), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), SKIPPED(미실행), EXCLUDED_BY_CONDITION(처리 조건으로 제외)")
     private ProcessorTaskStatus status = ProcessorTaskStatus.PENDING;
 
     @Column(name = "SORT_ORDER", nullable = false)
@@ -89,15 +90,4 @@ public class InquiryProcessorTask extends BaseEntity {
         this.sortOrder = sortOrder;
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

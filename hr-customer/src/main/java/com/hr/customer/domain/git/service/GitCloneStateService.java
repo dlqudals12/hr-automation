@@ -12,6 +12,7 @@ import com.hr.core.data.repository.user.UserRepository;
 import com.hr.core.global.exception.BadRequestException;
 import com.hr.core.global.exception.ConflictException;
 import com.hr.core.global.exception.DataNotFoundException;
+import com.hr.customer.cli.git.GitCli;
 import com.hr.customer.cli.git.dto.GitCloneResult;
 import com.hr.customer.domain.git.dto.GitCloneTarget;
 import com.hr.customer.domain.git.mapper.GitHistoryMapper;
@@ -32,6 +33,7 @@ public class GitCloneStateService {
     private final AgentSessionRepository agentSessionRepository;
     private final UserRepository userRepository;
     private final GitHistoryMapper gitHistoryMapper;
+    private final GitCli gitCli;
 
     /**
      * Clone 시작 상태 저장
@@ -62,11 +64,16 @@ public class GitCloneStateService {
             throw new BadRequestException("선택한 환경의 Git 브랜치가 없음");
         }
 
-        repository.startClone();
+        // 복제 시점의 저장소명을 폴더명으로 확정한다.
+        String localPath = gitCli.localPath(repository.getRepositoryName());
+
+        // 복제 상태와 실제 저장 위치를 함께 기록한다.
+        repository.startClone(localPath);
+
         return GitCloneTarget.builder()
                 .gitRepositoryId(repository.getId())
                 .repositoryUrl(repository.getRepositoryUrl())
-                .localPath(repository.getRepositoryName())
+                .localPath(localPath)
                 .branch(branch)
                 .environmentType(environmentType)
                 .build();

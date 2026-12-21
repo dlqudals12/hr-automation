@@ -28,6 +28,15 @@ export function loadPrototype() {
     })
     // 이전 브라우저 저장값에 없는 새 화면 항목만 기본 예시로 채운다.
     return { ...prototypeInitialState, ...renamed,
+      accounts: (renamed.accounts || prototypeInitialState.accounts).map(account => ({
+        ...prototypeInitialState.accounts.find(sample => sample.id === account.id), ...account
+      })),
+      chats: Object.fromEntries(Object.entries(renamed.chats || {}).map(([id, chat]) => [id,
+        ['RUNNING', 'STOPPING'].includes(chat.status)
+          ? { ...chat, status: 'FAILED', activeMode: null, messages: [...(chat.messages || []),
+            { id: `interrupted-${Date.now()}-${id}`, role: 'system', kind: 'text',
+              at: new Date().toLocaleTimeString('ko-KR'), text: '이전 요청이 중단되었습니다. 다시 전송해 주세요.' }] }
+          : chat])),
       inquiries: (renamed.inquiries || prototypeInitialState.inquiries).map(item => {
         const sample = prototypeInitialState.inquiries.find(value => value.id === item.id)
         const oldSampleCompletion = item.id === '1003' && (
@@ -66,15 +75,14 @@ export function savePrototype(data) { localStorage.setItem(storageKey, JSON.stri
 export function resetPrototype() { localStorage.removeItem(storageKey) }
 export const prototypeStorageKey = storageKey
 
-/** 실제 AI 연결 대신 화면 흐름을 재현할 응답 조각을 반환한다. */
-export function mockAiSteps(message, inquiry, mode = 'chat') {
-  const subject = inquiry?.title || '독립 작업'
-  return [
-    { kind: 'tool', text: `컨텍스트 확인 · ${subject}` },
-    { kind: 'tool', text: '연결된 프로젝트와 지침 확인 (시뮬레이션)' },
-    { kind: 'text', text: `### 분석 초안\n${message} 요청을 확인했습니다. 실제 소스·DB·외부 시스템에는 접속하지 않았습니다.` },
-    { kind: 'code', text: `# Mock 확인 항목\n- 확인된 사실과 추정 구분\n- 재현 조건 정리\n- 영향 범위 확인` },
-    { kind: 'sql', text: `-- 예시 SQL · 실행하지 않음\nSELECT inquiryStatus FROM inquiry WHERE id = ?;` },
-    ...(['resolution', 'custom'].includes(mode) ? [{ kind: 'diff', text: `--- a/src/example/Service.java\n+++ b/src/example/Service.java\n@@ 화면 예시: 실제 파일 변경 없음 @@\n- 이전 구현 예시\n+ 검토할 변경안 예시` }] : [])
-  ]
+/** 대화 화면에 표시할 최종 Mock 답변을 만든다. */
+export function mockChatReply(inquiry, report, files) {
+  const attachmentNote = files.length ? `\n\n첨부파일 ${files.length}건은 이 메시지에서 확인할 수 있어요.` : ''
+  if (report) {
+    return `현재 분석 요약은 다음과 같아요.\n\n${report.summary}\n\n어느 부분을 더 확인할까요?${attachmentNote}`
+  }
+  if (inquiry) {
+    return `**${inquiry.title}** 문의에 추가 설명을 남겼어요. 문제가 발생한 시각과 화면을 알려주시면 확인 범위를 좁힐 수 있어요.${attachmentNote}`
+  }
+  return `요청을 확인했어요. 확인할 대상과 원하는 결과를 알려주세요.${attachmentNote}`
 }

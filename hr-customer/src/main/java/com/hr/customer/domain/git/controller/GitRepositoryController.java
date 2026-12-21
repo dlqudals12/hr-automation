@@ -39,7 +39,7 @@ public class GitRepositoryController {
             content = @Content(schema = @Schema(implementation = GitRepositoryResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping
-    public SuccessResponse<List<GitRepositoryResponse>> repositories(@RequestParam(name = "projectId") Long projectId) {
+    public SuccessResponse<List<GitRepositoryResponse>> repositories(@RequestParam Long projectId) {
         return SuccessResponse.of(gitRepositoryService.repositories(projectId));
     }
 
@@ -51,7 +51,7 @@ public class GitRepositoryController {
             content = @Content(schema = @Schema(implementation = GitRepositoryResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/detail")
-    public SuccessResponse<GitRepositoryResponse> repository(@RequestParam(name = "projectId") Long projectId,
+    public SuccessResponse<GitRepositoryResponse> repository(@RequestParam Long projectId,
                                                               @RequestParam(name = "gitRepositoryId") Long repositoryId) {
         return SuccessResponse.of(gitRepositoryService.repository(projectId, repositoryId));
     }
@@ -64,7 +64,7 @@ public class GitRepositoryController {
             content = @Content(schema = @Schema(implementation = GitHistoryResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/history")
-    public SuccessResponse<List<GitHistoryResponse>> histories(@RequestParam(name = "projectId") Long projectId,
+    public SuccessResponse<List<GitHistoryResponse>> histories(@RequestParam Long projectId,
                                                                  @RequestParam(name = "gitRepositoryId") Long repositoryId) {
         return SuccessResponse.of(gitRepositoryService.histories(projectId, repositoryId));
     }

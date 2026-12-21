@@ -1,7 +1,6 @@
 package com.hr.core.data.model.entity.agent;
 
 import com.hr.core.data.model.entity.BaseEntity;
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.inquiry.InquiryProcessor;
 import com.hr.core.data.model.entity.user.User;
 import jakarta.persistence.*;
@@ -24,6 +23,7 @@ import java.time.LocalDateTime;
 public class AgentExecution extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("AI 실행 ID")
     private Long id;
@@ -53,7 +53,7 @@ public class AgentExecution extends BaseEntity {
     private String executionType;
 
     @Column(name = "STATUS", nullable = false, length = 30)
-    @Comment("AI 실행 상태")
+    @Comment("AI 실행 상태: REQUESTED(요청 접수), RUNNING(실행 중), COMPLETED(완료), FAILED(실패), CANCELLED(취소)")
     private String status;
 
     @Column(name = "MODEL", length = 100)
@@ -110,8 +110,16 @@ public class AgentExecution extends BaseEntity {
         this.executionType = executionType;
         this.model = model;
         this.reasoningEffort = reasoningEffort;
-        this.status = "RUNNING";
+        this.status = "REQUESTED";
+    }
+
+    /**
+     * AI 실행 시작
+     */
+    public void start() {
+        // 실제 호출을 시작하는 시각을 요청 접수와 구분한다.
         this.startedAt = LocalDateTime.now();
+        this.status = "RUNNING";
     }
 
     /**
@@ -135,14 +143,4 @@ public class AgentExecution extends BaseEntity {
         this.completedAt = LocalDateTime.now();
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

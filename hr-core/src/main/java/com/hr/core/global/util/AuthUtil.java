@@ -1,7 +1,6 @@
 package com.hr.core.global.util;
 
 import com.hr.core.data.dto.CustomUserDetails;
-import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -23,7 +22,7 @@ public final class AuthUtil {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null || !(authentication.getDetails() instanceof CustomUserDetails user)) {
-            throw new AuthenticationCredentialsNotFoundException("인증된 사용자를 찾을 수 없습니다.");
+            return null;
         }
 
         return user;

@@ -37,19 +37,19 @@ public class ProcessorController {
             content = @Content(schema = @Schema(implementation = ProcessorWorkResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/work-no")
-    public SuccessResponse<List<ProcessorWorkResponse>> workNos(@RequestParam(name = "inquiryId") Long inquiryId) {
+    public SuccessResponse<List<ProcessorWorkResponse>> workNos(@RequestParam Long inquiryId) {
         return SuccessResponse.of(processorService.workNos(inquiryId));
     }
 
     /**
-     * 분석 상태 조회
+     * 분석 보고서 조회
      */
-    @Operation(summary = "선택한 차수 분석 상태")
+    @Operation(summary = "선택한 차수의 분석 보고서와 AI 실행 상태")
     @ApiResponse(responseCode = "200", description = "조회 성공",
             content = @Content(schema = @Schema(implementation = ProcessorAnalysisResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/analysis")
-    public SuccessResponse<ProcessorAnalysisResponse> analysis(@RequestParam(name = "processorId") Long processorId) {
+    public SuccessResponse<ProcessorAnalysisResponse> analysis(@RequestParam Long processorId) {
         return SuccessResponse.of(processorService.analysis(processorId));
     }
 
@@ -61,7 +61,7 @@ public class ProcessorController {
             content = @Content(schema = @Schema(implementation = ProcessorExecutionResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/execution")
-    public SuccessResponse<ProcessorExecutionResponse> execution(@RequestParam(name = "processorId") Long processorId) {
+    public SuccessResponse<ProcessorExecutionResponse> execution(@RequestParam Long processorId) {
         return SuccessResponse.of(processorService.execution(processorId));
     }
 
@@ -73,7 +73,7 @@ public class ProcessorController {
             content = @Content(schema = @Schema(implementation = ProcessorResultResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/result")
-    public SuccessResponse<ProcessorResultResponse> result(@RequestParam(name = "processorId") Long processorId) {
+    public SuccessResponse<ProcessorResultResponse> result(@RequestParam Long processorId) {
         return SuccessResponse.of(processorService.result(processorId));
     }
 

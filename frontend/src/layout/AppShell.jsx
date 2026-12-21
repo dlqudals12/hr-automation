@@ -27,7 +27,10 @@ export default function AppShell() {
 
   async function toggleTheme() {
     const next = { ...preference, theme: dark ? 'LIGHT' : 'DARK' }
-    try { await saveSettings(token, next); setPreference(await settings(token)) }
+    try {
+      await saveSettings(token, { theme: next.theme, model: next.model, reasoningEffort: next.reasoningEffort })
+      setPreference(await settings(token))
+    }
     catch { setPreference(next) }
   }
 

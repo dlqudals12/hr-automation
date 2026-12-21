@@ -53,7 +53,7 @@ public class AgentAccountAuthService {
      */
     public AgentAccountResponse status(Long accountId, String loginId) {
         // SSE 누락 시에도 본인 계정의 현재 DB 상태를 조회할 수 있다.
-        return agentAccountService.account(accountId, loginId);
+        return agentAccountService.authStatus(accountId, loginId);
     }
 
     /**

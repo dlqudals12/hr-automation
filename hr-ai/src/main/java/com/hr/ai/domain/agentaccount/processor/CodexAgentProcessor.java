@@ -4,12 +4,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hr.ai.cli.codex.CodexCli;
 import com.hr.ai.domain.agentaccount.dto.AgentAuthSnapshot;
-import com.hr.ai.domain.agentaccount.dto.AgentCategoryDto;
 import com.hr.ai.domain.agentaccount.dto.AgentDeviceCode;
 import com.hr.ai.domain.agentaccount.dto.AgentUsageSnapshot;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
 import com.hr.ai.domain.agentaccount.dto.response.CategoryAnalysisResponse;
 import com.hr.ai.domain.agentaccount.dto.response.InquiryAnalysisResponse;
+import com.hr.ai.domain.analysis.dto.CategoryAnalysisRequest;
+import com.hr.ai.domain.analysis.dto.InquiryAnalysisRequest;
 import com.hr.core.data.model.entity.agent.AgentType;
 import com.hr.core.global.exception.ServiceUnavailableException;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Codex 계정 인증과 문의 분석을 공통 Agent 계약에 연결한다.
@@ -68,25 +69,27 @@ public class CodexAgentProcessor implements AgentProcessor {
      * 문의 카테고리 분석
      */
     @Override
-    public AgentResponse<Long> inquiryCategoryAnalysis(String accessToken, Long projectId, String sessionId, String workDirectory,
-                                                       List<AgentCategoryDto> categories, String title, String contents, String addContents) {
+    public AgentResponse<Long> inquiryCategoryAnalysis(CategoryAnalysisRequest request) {
         try {
             // 선택 가능한 분류만 전달해 AI가 임의의 ID를 만들지 않게 한다.
             String prompt = resource("agent/prompt/category-analysis.md")
-                    .replace("{{categories}}", objectMapper.writeValueAsString(categories))
-                    .replace("{{title}}", title == null ? "" : title)
-                    .replace("{{contents}}", contents == null ? "" : contents)
-                    .replace("{{addContents}}", addContents == null ? "" : addContents);
+                    .replace("{{categories}}", objectMapper.writeValueAsString(request.getCategories()))
+                    .replace("{{title}}", request.getTitle() == null ? "" : request.getTitle())
+                    .replace("{{contents}}", request.getContents() == null ? "" : request.getContents())
+                    .replace("{{addContents}}", request.getAddContents() == null ? "" : request.getAddContents());
 
             // 공통 프로젝트 카테고리 세션을 이어서 판정한다.
-            AgentResponse<CategoryAnalysisResponse> result = codexCli.analyzeCategory(accessToken, projectId,
-                    sessionId, workDirectory, prompt, resource("agent/schema/category-analysis.json"));
+            AgentResponse<CategoryAnalysisResponse> result = codexCli.analyzeCategory(request.getAccessToken(),
+                    request.getProjectId(), request.getSessionId(), request.getWorkDirectory(), prompt,
+                    resource("agent/schema/category-analysis.json"));
+
             return AgentResponse.<Long>builder()
                     .sessionId(result.getSessionId())
                     .data(result.getData().getCategoryId())
                     .inputTokens(result.getInputTokens())
                     .cachedInputTokens(result.getCachedInputTokens())
                     .outputTokens(result.getOutputTokens())
+                    .accountUsage(result.getAccountUsage())
                     .build();
         } catch (JsonProcessingException exception) {
             throw new ServiceUnavailableException("문의 카테고리 입력 생성 실패");
@@ -97,22 +100,40 @@ public class CodexAgentProcessor implements AgentProcessor {
      * 문의 최초 분석
      */
     @Override
-    public AgentResponse<InquiryAnalysisResponse> inquiryAnalysis(String accessToken, Long inquiryId,
-                                                                  String sessionId, String workDirectory,
-                                                                  String title, String contents,
-                                                                  String addContents) {
-        // 분석 지침은 배포된 리소스 파일에서 읽어 동일한 양식을 적용한다.
+    public AgentResponse<InquiryAnalysisResponse> inquiryAnalysis(InquiryAnalysisRequest request) {
+        // 기본 분석 양식과 응답 스키마를 배포 리소스에서 읽는다.
         String template = resource("agent/prompt/inquiry-analysis.md");
         String schema = resource("agent/schema/inquiry-analysis.json");
 
         // 문의 내용과 추가 확인 내용을 지정된 위치에만 넣는다.
-        String prompt = template.replace("{{inquiryId}}", inquiryId.toString())
-                .replace("{{title}}", title == null ? "" : title)
-                .replace("{{contents}}", contents == null ? "" : contents)
-                .replace("{{addContents}}", addContents == null ? "" : addContents);
+        String prompt = template.replace("{{inquiryId}}", request.getInquiryId().toString())
+                .replace("{{title}}", request.getTitle() == null ? "" : request.getTitle())
+                .replace("{{contents}}", request.getContents() == null ? "" : request.getContents())
+                .replace("{{addContents}}", request.getAddContents() == null ? "" : request.getAddContents());
+
+        // 저장된 지침은 문의 본문과 구분해 분석 규칙 뒤에 배치한다.
+        if (request.getCompanyInstructions() != null && !request.getCompanyInstructions().isBlank()) {
+            prompt += "\n\n## 7. 회사 적용 지침\n\n" + request.getCompanyInstructions();
+        }
 
         // 모델 프로바이더 설정과 콘솔 입출력은 외부 API 클래스에서 처리한다.
-        return codexCli.analyze(accessToken, inquiryId, sessionId, workDirectory, prompt, schema);
+        return codexCli.analyze(request.getAccessToken(), request.getInquiryId(), request.getSessionId(),
+                request.getWorkDirectory(), prompt, schema);
+    }
+
+    /**
+     * 문의 작업 세션 대화
+     */
+    @Override
+    public AgentResponse<String> chat(InquiryAnalysisRequest request, Consumer<String> onSessionOpened) {
+        // 대화와 첨부 경로를 읽기 전용 문의 세션에 전달한다.
+        String prompt = "문의 ID: " + request.getInquiryId()
+                + "\n문의 제목: " + request.getTitle()
+                + "\n문의 원문: " + request.getContents()
+                + "\n소스·데이터는 읽기 전용으로 확인하고 최종 답변만 한국어로 작성하세요.\n\n"
+                + request.getAddContents();
+        return codexCli.chat(request.getAccessToken(), request.getInquiryId(), request.getSessionId(),
+                request.getWorkDirectory(), prompt, onSessionOpened);
     }
 
     /**

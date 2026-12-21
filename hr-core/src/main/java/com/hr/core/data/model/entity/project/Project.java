@@ -1,7 +1,8 @@
 package com.hr.core.data.model.entity.project;
 
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -10,7 +11,6 @@ import com.hr.core.data.model.entity.customer.CustomerManager;
 import com.hr.core.data.model.entity.user.TeamGroup;
 import com.hr.core.data.model.entity.user.User;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,6 +32,7 @@ import org.hibernate.annotations.Comment;
 public class Project extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("프로젝트 ID")
     private Long id;
@@ -107,15 +108,4 @@ public class Project extends BaseEntity {
         this.useYn = useYn;
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

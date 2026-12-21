@@ -9,4 +9,6 @@ import java.util.List;
 public interface ProjectRepositoryCustom {
 
     List<Project> search(Long customerId, String projectName, String projectCode, Long groupId, Long userId, Boolean useYn);
+
+    List<Project> searchInstructionProjects(String keyword);
 }

@@ -39,7 +39,7 @@ public class AgentAccountController {
     /**
      * Agent 계정 목록 조회
      */
-    @Operation(summary = "로그인 사용자의 Agent 계정 목록 조회")
+    @Operation(summary = "회사 공통과 본인 개인 Agent 계정 목록 조회")
     @ApiResponse(responseCode = "200", description = "조회 성공",
             content = @Content(schema = @Schema(implementation = AgentAccountResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
@@ -51,7 +51,7 @@ public class AgentAccountController {
     /**
      * Agent 계정 상세 조회
      */
-    @Operation(summary = "본인 Agent 계정 상세 조회")
+    @Operation(summary = "회사 공통 또는 본인 개인 Agent 계정 상세 조회")
     @ApiResponse(responseCode = "200", description = "조회 성공",
             content = @Content(schema = @Schema(implementation = AgentAccountResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
@@ -77,7 +77,7 @@ public class AgentAccountController {
     /**
      * Agent 계정 수정
      */
-    @Operation(summary = "본인 Agent 계정 표시명 수정")
+    @Operation(summary = "본인 Agent 계정 표시명과 사용 범위 수정")
     @ApiResponse(responseCode = "200", description = "수정 성공")
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @PutMapping

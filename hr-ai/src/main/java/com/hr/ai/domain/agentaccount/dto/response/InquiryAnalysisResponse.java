@@ -19,6 +19,7 @@ public class InquiryAnalysisResponse {
     public static class TaskDto {
 
         private Integer sortOrder;
+        private String type;
         private String content;
 
     }

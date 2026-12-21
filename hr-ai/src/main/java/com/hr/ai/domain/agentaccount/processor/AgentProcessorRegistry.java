@@ -41,4 +41,11 @@ public class AgentProcessorRegistry {
 
         return processor;
     }
+
+    /**
+     * Agent 구현 지원 여부 확인
+     */
+    public boolean supports(AgentType agentType) {
+        return processors.containsKey(agentType);
+    }
 }

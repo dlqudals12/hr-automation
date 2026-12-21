@@ -30,7 +30,7 @@ export default function InquiryDashboardPage() {
         {rows.length ? <table><thead><tr><th>번호</th><th>문의 제목</th><th>고객사</th><th>상태</th></tr></thead>
           <tbody>{rows.map(item => {
             const project = (projects.data || []).find(value => String(value.id) === String(item.projectId))
-            const customer = (customers.data || []).find(value => String(value.id) === String(project?.customerId))
+            const customer = (customers.data || []).find(value => String(value.id) === String(item.customerId))
             return <tr key={item.id}><td>{item.id}</td>
               <td><Link to={`/inquiries/${scope}/${item.id}`}>{item.title}</Link></td><td>{customer?.customerName || '-'}</td>
               <td><WorkStatus value={item.inquiryStatus} /></td></tr>

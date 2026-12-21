@@ -15,6 +15,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * 업무 오류와 DB 제약 오류를 공통 API 응답으로 변환한다.
@@ -22,6 +23,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 @Slf4j
 public class ApiExceptionHandler {
+
+    /**
+     * 첨부 요청 크기 초과 응답
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<CommonResponse> uploadSize(MaxUploadSizeExceededException exception) {
+        // 파일 제한에 걸린 요청은 크기 초과 상태로 돌려준다.
+        ResponseCode code = ResponseCode.FILE_TOO_LARGE;
+        return ResponseEntity.status(code.getStatus())
+                .body(new CommonResponse(code.getStatus(), code.name(), code.getMessage()));
+    }
 
     /**
      * 인증 실패 응답

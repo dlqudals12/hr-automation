@@ -5,8 +5,10 @@ export const catalogConfigs = {
   users: { label: '사용자', name: 'userName', path: '/catalog/users', fields: [
     select('teamId', '팀', 'teams', true), select('groupId', '담당 그룹', 'groups'),
     { ...text('loginId', '로그인 ID', true), createOnly: true },
-    { ...text('password', '초기 비밀번호 직접 지정', true), createOnly: true, type: 'password', minLength: 12 },
-    text('userName', '이름', true), { ...text('email', '이메일'), type: 'email' },
+    { ...text('password', '초기 비밀번호 직접 지정', true), createOnly: true, type: 'password' },
+    text('userName', '이름', true),
+    { ...text('passwordConfirm', '비밀번호 확인', true), createOnly: true, type: 'password' },
+    { ...text('email', '이메일'), type: 'email' },
     text('phoneNumber', '연락처'), { name: 'roleType', label: '권한', options: ['USER', 'ADMIN'] },
     { name: 'leaderYn', label: '팀 리더', type: 'checkbox' }
   ] },

@@ -7,3 +7,5 @@ export const agentAuthStatusLabels = Object.freeze({
 })
 
 export const agentTypeLabels = Object.freeze({ CODEX: 'Codex' })
+
+export const agentAccountScopeLabels = Object.freeze({ COMPANY: '회사 공통', PERSONAL: '개인' })

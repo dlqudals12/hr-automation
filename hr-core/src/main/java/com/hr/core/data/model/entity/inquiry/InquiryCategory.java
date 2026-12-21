@@ -1,9 +1,7 @@
 package com.hr.core.data.model.entity.inquiry;
 
-import com.hr.core.data.model.entity.IdGenerator;
 import com.hr.core.data.model.entity.BaseEntity;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -22,6 +20,7 @@ import org.hibernate.annotations.Comment;
 public class InquiryCategory extends BaseEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ID", nullable = false)
     @Comment("문의 카테고리 ID")
     private Long id;
@@ -87,15 +86,4 @@ public class InquiryCategory extends BaseEntity {
         this.useYn = useYn;
     }
 
-    /**
-     * 식별자 할당
-     */
-    @PrePersist
-    protected void assignId() {
-
-        // 새 Entity에만 식별자를 부여한다.
-        if (id == null) {
-            id = IdGenerator.next();
-        }
-    }
 }

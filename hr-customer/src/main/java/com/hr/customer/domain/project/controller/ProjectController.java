@@ -1,11 +1,11 @@
 package com.hr.customer.domain.project.controller;
 
 import com.hr.core.global.response.SuccessResponse;
-import com.hr.customer.domain.project.service.ProjectService;
 import com.hr.customer.domain.project.dto.request.ProjectRequest;
 import com.hr.customer.domain.project.dto.request.ProjectUpdateRequest;
 import com.hr.customer.domain.project.dto.request.ProjectUseRequest;
 import com.hr.customer.domain.project.dto.response.ProjectResponse;
+import com.hr.customer.domain.project.service.ProjectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 /**
@@ -35,7 +36,7 @@ public class ProjectController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = ProjectResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/projects")
-    public SuccessResponse<List<ProjectResponse>> projects(@RequestParam(name = "customerId", required = false) Long customerId, @RequestParam(name = "projectName", required = false) String projectName, @RequestParam(name = "projectCode", required = false) String projectCode, @RequestParam(name = "groupId", required = false) Long groupId, @RequestParam(name = "userId", required = false) Long userId, @RequestParam(name = "useYn", required = false) Boolean useYn) {
+    public SuccessResponse<List<ProjectResponse>> projects(@RequestParam(required = false) Long customerId, @RequestParam(required = false) String projectName, @RequestParam(required = false) String projectCode, @RequestParam(required = false) Long groupId, @RequestParam(required = false) Long userId, @RequestParam(required = false) Boolean useYn) {
         return SuccessResponse.of(projectService.projects(customerId, projectName, projectCode, groupId, userId, useYn));
     }
 
@@ -46,7 +47,7 @@ public class ProjectController {
     @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = ProjectResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @GetMapping("/projects/{id}")
-    public SuccessResponse<ProjectResponse> project(@PathVariable(name = "id") Long id) {
+    public SuccessResponse<ProjectResponse> project(@PathVariable Long id) {
         return SuccessResponse.of(projectService.project(id));
     }
 

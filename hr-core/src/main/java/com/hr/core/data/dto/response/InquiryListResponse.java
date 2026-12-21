@@ -27,6 +27,18 @@ public class InquiryListResponse {
     @Schema(description = "프로젝트 ID")
     private Long projectId;
 
+    @JsonSerialize(using = ToStringSerializer.class)
+    @Schema(description = "고객사 ID")
+    private Long customerId;
+
+    @JsonSerialize(using = ToStringSerializer.class)
+    @Schema(description = "카테고리 ID")
+    private Long categoryId;
+
+    @JsonSerialize(using = ToStringSerializer.class)
+    @Schema(description = "내부 담당자 ID")
+    private Long userId;
+
     @Schema(description = "문의 제목")
     private String title;
 
