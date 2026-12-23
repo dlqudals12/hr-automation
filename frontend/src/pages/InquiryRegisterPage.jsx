@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { inquiryApi } from '../api/inquiry.js'
 import { WorkModal, WorkTitle } from '../components/WorkUi.jsx'
 import { useAuth } from '../state/AuthContext.jsx'
+import { inquiryDetailPath } from '../router/inquiryRoutes.js'
 
 const empty = { customerId: '', projectId: '', customerManagerId: '',
   externalCommunityId: '', title: '', content: '' }
@@ -12,6 +13,7 @@ const empty = { customerId: '', projectId: '', customerManagerId: '',
 export default function InquiryRegisterPage({ modal = false, onClose }) {
   const { token, user } = useAuth()
   const navigate = useNavigate()
+  const { scope } = useParams()
   const queryClient = useQueryClient()
   const [form, setForm] = useState(empty)
   const [files, setFiles] = useState([])
@@ -26,7 +28,7 @@ export default function InquiryRegisterPage({ modal = false, onClose }) {
       queryClient.invalidateQueries({ queryKey: ['inquiries'] })
       queryClient.invalidateQueries({ queryKey: ['inquiry-dashboard'] })
       onClose?.()
-      navigate(`/inquiries/all/${result.inquiryId}`)
+      navigate(inquiryDetailPath(result.inquiryId), { state: { inquiryListScope: scope } })
     }
   })
 

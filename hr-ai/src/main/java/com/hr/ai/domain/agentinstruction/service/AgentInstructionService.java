@@ -10,6 +10,7 @@ import com.hr.core.data.repository.agent.AgentInstructionRepository;
 import com.hr.core.data.repository.project.ProjectRepository;
 import com.hr.core.global.exception.DataNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.auditing.AuditingHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,7 @@ public class AgentInstructionService {
 
     private final AgentInstructionRepository agentInstructionRepository;
     private final ProjectRepository projectRepository;
+    private final AuditingHandler jpaAuditingHandler;
 
     /**
      * 회사 공통 지침 조회
@@ -132,6 +134,9 @@ public class AgentInstructionService {
 
         // 문서와 적용 범위를 한 트랜잭션에서 바꾼다.
         instruction.update(request.getTitle().trim(), request.getContent(), request.getUseYn(), projects);
+
+        // 연결 테이블만 변경된 경우에도 지침 본문의 수정 감사값을 갱신한다.
+        jpaAuditingHandler.markModified(instruction);
     }
 
     /**

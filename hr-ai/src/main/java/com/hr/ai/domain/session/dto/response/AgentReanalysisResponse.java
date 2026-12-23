@@ -6,12 +6,12 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-@Schema(description = "재분석용 다음 차수")
+@Schema(description = "재분석을 접수한 기존 차수")
 public class AgentReanalysisResponse {
 
-    @Schema(description = "새 작업 차수 ID")
+    @Schema(description = "작업 차수 ID")
     private final String processorId;
 
-    @Schema(description = "새 작업 차수 번호")
+    @Schema(description = "작업 차수 번호")
     private final Integer workNo;
 }

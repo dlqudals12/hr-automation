@@ -12,7 +12,7 @@ export const agentSessionApi = {
     files.forEach(file => body.append('files', file))
     return request('/agent-sessions/messages', { method: 'POST', body })
   },
-  reanalyze: (processorId, question) => request('/processors/reanalyze', {
-    method: 'POST', body: { processorId, question }
+  reanalyze: (processorId, additionalInstructions) => request('/processors/reanalyze', {
+    method: 'POST', body: { processorId, ...(additionalInstructions ? { additionalInstructions } : {}) }
   })
 }

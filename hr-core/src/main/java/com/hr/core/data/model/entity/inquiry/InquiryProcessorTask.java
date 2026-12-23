@@ -90,4 +90,12 @@ public class InquiryProcessorTask extends BaseEntity {
         this.sortOrder = sortOrder;
     }
 
+    /**
+     * 대체된 예상 작업 비활성화
+     */
+    public void deactivate() {
+        // 재분석 이전 작업의 식별자와 이력을 보존한다.
+        this.useYn = false;
+    }
+
 }

@@ -19,11 +19,11 @@ public interface InquiryProcessorRepository extends JpaRepository<InquiryProcess
     Optional<InquiryProcessor> findFirstByInquiry_IdOrderByWorkNoDesc(Long inquiryId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<InquiryProcessor> findFirstLockedByInquiry_IdOrderByWorkNoDesc(Long inquiryId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<InquiryProcessor> findLockedById(Long id);
     @EntityGraph(attributePaths = "agentSession")
     Optional<InquiryProcessor> findFirstByInquiry_IdAndAgentSession_SessionTypeAndAgentSession_UseYnTrueOrderByWorkNoDesc(
             Long inquiryId, AgentSessionType sessionType);
-    @EntityGraph(attributePaths = {"agentSession", "user", "inquiry.project"})
-    Optional<InquiryProcessor> findReanalysisById(Long id);
     @Query("select processor.inquiry.id from InquiryProcessor processor where processor.id = :id")
     Optional<Long> findInquiryIdById(Long id);
     boolean existsByInquiry_Id(Long inquiryId);

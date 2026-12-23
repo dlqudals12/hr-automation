@@ -4,7 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
 import com.hr.ai.domain.agentaccount.dto.response.InquiryAnalysisResponse;
+import com.hr.ai.domain.agentaccount.dto.response.InquiryReanalysisResponse;
 import com.hr.ai.domain.analysis.dto.AnalysisRun;
+import com.hr.ai.domain.analysis.mapper.InquiryProcessorTaskHistoryMapper;
+import com.hr.ai.event.InquiryAnalysisCompletedEvent;
 import com.hr.core.data.model.entity.agent.*;
 import com.hr.core.data.model.entity.inquiry.*;
 import com.hr.core.data.model.entity.user.User;
@@ -15,10 +18,12 @@ import com.hr.core.data.repository.inquiry.InquiryCategoryRepository;
 import com.hr.core.data.repository.inquiry.InquiryRepository;
 import com.hr.core.data.repository.processor.InquiryProcessorRepository;
 import com.hr.core.data.repository.processor.InquiryProcessorTaskRepository;
+import com.hr.core.data.repository.processor.InquiryProcessorTaskHistoryRepository;
 import com.hr.core.data.repository.user.UserRepository;
 import com.hr.core.global.exception.AnalysisException;
 import com.hr.core.global.exception.DataNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,8 +45,11 @@ public class AnalysisPersistenceService {
     private final InquiryCategoryRepository inquiryCategoryRepository;
     private final InquiryProcessorRepository inquiryProcessorRepository;
     private final InquiryProcessorTaskRepository inquiryProcessorTaskRepository;
+    private final InquiryProcessorTaskHistoryRepository inquiryProcessorTaskHistoryRepository;
+    private final InquiryProcessorTaskHistoryMapper inquiryProcessorTaskHistoryMapper;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * 최초 분석 차수 접수
@@ -152,6 +160,8 @@ public class AnalysisPersistenceService {
                 .agentExecution(execution)
                 .content(categoryId == null ? "카테고리 미분류" : "카테고리 ID: " + categoryId)
                 .structuredData("{\"categoryId\":" + categoryId + "}")
+                .startedAt(execution.getStartedAt())
+                .completedAt(execution.getCompletedAt())
                 .inputTokens(result.getInputTokens())
                 .cachedInputTokens(result.getCachedInputTokens())
                 .outputTokens(result.getOutputTokens())
@@ -217,11 +227,69 @@ public class AnalysisPersistenceService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void completeInquiry(AnalysisRun run, AgentResponse<InquiryAnalysisResponse> result) {
-        // AI 응답이 비어 있으면 작업 준비 상태로 바꾸지 않는다.
+        // 최초 분석에는 새 작업 목록이 항상 포함되어야 한다.
         InquiryAnalysisResponse analysis = result.getData();
 
-        if (analysis == null || analysis.getReport() == null || analysis.getReport().isBlank()
-                || analysis.getTasks() == null) {
+        if (analysis == null || analysis.getTasks() == null) {
+            throw new AnalysisException("AI 문의 분석 결과가 비어 있음");
+        }
+
+        saveAnalysis(run, result, analysis, analysis.getTasks(), false);
+    }
+
+    /**
+     * 현재 차수 기준 보고서 조회
+     */
+    @Transactional(readOnly = true)
+    public InquiryAnalysisResponse previousReport(Long processorId) {
+        // 선택 차수의 마지막 정상 보고서만 기준으로 삼는다.
+        AgentSessionMessage message = agentSessionMessageRepository
+                .findFirstByAgentExecution_InquiryProcessor_IdAndMessageTypeAndRoleOrderByCreatedAtDescIdDesc(
+                        processorId, "ANALYSIS", "ASSISTANT")
+                .orElseThrow(() -> new AnalysisException("현재 차수에 재분석할 기존 보고서가 없음"));
+
+        if (message.getContent() == null || message.getContent().isBlank()) {
+            throw new AnalysisException("현재 차수의 기존 보고서 본문이 비어 있음");
+        }
+
+        // 구형 보고서도 원문을 기준으로 재분석할 수 있다.
+        try {
+            String structuredData = message.getStructuredData();
+            InquiryAnalysisResponse report = structuredData == null || structuredData.isBlank()
+                    ? null : objectMapper.readValue(structuredData, InquiryAnalysisResponse.class);
+
+            if (report == null) {
+                report = new InquiryAnalysisResponse();
+            }
+
+            report.setReport(message.getContent());
+            return report;
+        } catch (JsonProcessingException exception) {
+            AnalysisException failure = new AnalysisException("현재 차수의 기존 보고서 데이터를 읽지 못함");
+            failure.initCause(exception);
+            throw failure;
+        }
+    }
+
+    /**
+     * 현재 차수에 재분석 변경 항목 반영
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void completeReanalysis(AnalysisRun run, InquiryAnalysisResponse previousReport,
+                                   AgentResponse<InquiryReanalysisResponse> result) {
+        // 작업 목록을 변경한 경우에만 현재 차수의 작업을 교체한다.
+        InquiryAnalysisResponse merged = InquiryAnalysisReport.merge(previousReport, result.getData());
+        List<InquiryAnalysisResponse.TaskDto> replacement = result.getData().getTasks();
+        saveAnalysis(run, result, merged, replacement == null ? List.of() : replacement, replacement != null);
+    }
+
+    /**
+     * 분석 결과와 예상 작업 저장
+     */
+    private void saveAnalysis(AnalysisRun run, AgentResponse<?> result, InquiryAnalysisResponse analysis,
+                              List<InquiryAnalysisResponse.TaskDto> tasks, boolean replaceTasks) {
+        // AI 응답이 비어 있으면 작업 준비 상태로 바꾸지 않는다.
+        if (analysis.getReport() == null || analysis.getReport().isBlank()) {
             throw new AnalysisException("AI 문의 분석 결과가 비어 있음");
         }
 
@@ -231,6 +299,9 @@ public class AnalysisPersistenceService {
                 .orElseThrow(DataNotFoundException::new);
         InquiryProcessor processor = execution.getInquiryProcessor();
 
+        // 보고서 메시지에 사용할 종료 시각을 같은 트랜잭션에서 확정한다.
+        execution.complete(result.getInputTokens(), result.getCachedInputTokens(), result.getOutputTokens());
+
         // 보고서 원문과 구조화 응답을 동일 실행의 메시지로 보존한다.
         try {
             agentSessionMessageRepository.save(AgentSessionMessage.builder()
@@ -238,6 +309,8 @@ public class AnalysisPersistenceService {
                     .agentExecution(execution)
                     .content(analysis.getReport())
                     .structuredData(objectMapper.writeValueAsString(analysis))
+                    .startedAt(execution.getStartedAt())
+                    .completedAt(execution.getCompletedAt())
                     .inputTokens(result.getInputTokens())
                     .cachedInputTokens(result.getCachedInputTokens())
                     .outputTokens(result.getOutputTokens())
@@ -248,25 +321,41 @@ public class AnalysisPersistenceService {
             throw failure;
         }
 
-        // 빈 작업을 완료된 작업으로 만들지 않고 예상 작업만 생성한다.
-        for (InquiryAnalysisResponse.TaskDto task : analysis.getTasks()) {
+        // 재분석 결과가 저장될 때만 기존 예상 작업을 새 목록으로 교체한다.
+        if (replaceTasks) {
+            inquiryProcessorTaskRepository.findByInquiryProcessor_IdAndUseYnTrueOrderBySortOrderAscIdAsc(processor.getId())
+                    .forEach(InquiryProcessorTask::deactivate);
+        }
+
+        // 작업 변경이 없는 재분석은 기존 작업 ID와 선택 상태를 보존한다.
+        for (InquiryAnalysisResponse.TaskDto task : tasks) {
 
             if (task == null || task.getSortOrder() == null || task.getContent() == null
                     || task.getContent().isBlank()) {
                 throw new AnalysisException("AI 예상 작업 형식 오류");
             }
 
-            inquiryProcessorTaskRepository.save(InquiryProcessorTask.builder()
+            // 생성된 작업 ID와 최초 대기 상태를 같은 트랜잭션의 이력으로 남긴다.
+            InquiryProcessorTask registeredTask = inquiryProcessorTaskRepository.save(InquiryProcessorTask.builder()
                     .inquiryProcessor(processor)
                     .content(task.getContent())
                     .sortOrder(task.getSortOrder())
                     .build());
+            inquiryProcessorTaskHistoryRepository.save(inquiryProcessorTaskHistoryMapper.toHistory(
+                    registeredTask, "REGISTERED", replaceTasks ? "재분석 예상 작업 등록" : "최초 분석 예상 작업 등록"));
         }
 
         // 저장이 모두 성공한 뒤에만 작업 차수를 실행 준비 상태로 변경한다.
         session.connect(result.getSessionId(), LocalDateTime.now());
-        execution.complete(result.getInputTokens(), result.getCachedInputTokens(), result.getOutputTokens());
         processor.completeAnalysis();
+
+        // 분석 요청자와 달라도 문의에 저장된 담당자에게만 완료를 알린다.
+        Inquiry inquiry = processor.getInquiry();
+
+        if (inquiry != null && inquiry.getUser() != null) {
+            applicationEventPublisher.publishEvent(new InquiryAnalysisCompletedEvent(inquiry.getUser().getLoginId(),
+                    inquiry.getId(), processor.getId(), execution.getId(), inquiry.getTitle()));
+        }
     }
 
     /**
@@ -285,5 +374,19 @@ public class AnalysisPersistenceService {
                     .orElseThrow(DataNotFoundException::new);
             execution.fail("ANALYSIS_FAILED", message);
         }
+    }
+
+    /**
+     * 기존 보고서를 보존하며 재분석 실패 기록
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failReanalysis(Long processorId, Long executionId, String message) {
+        // 재분석만 실패한 상태이므로 현재 차수의 마지막 정상 결과는 사용할 수 있다.
+        InquiryProcessor processor = inquiryProcessorRepository.findById(processorId)
+                .orElseThrow(DataNotFoundException::new);
+        processor.failReanalysis(message);
+        AgentExecution execution = agentExecutionRepository.findById(executionId)
+                .orElseThrow(DataNotFoundException::new);
+        execution.fail("ANALYSIS_FAILED", message);
     }
 }

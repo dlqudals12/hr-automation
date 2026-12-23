@@ -1,7 +1,8 @@
 package com.hr.ai.event;
 
 /**
- * 커밋된 다음 차수의 재분석 요청이다.
+ * 기존 차수에 커밋된 재분석 실행 요청이다.
  */
-public record InquiryReanalysisRequestedEvent(Long inquiryId, Long processorId, String question, String loginId) {
+public record InquiryReanalysisRequestedEvent(Long inquiryId, Long processorId, Long executionId,
+                                              String additionalInstructions, String loginId) {
 }

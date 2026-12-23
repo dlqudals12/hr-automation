@@ -2,6 +2,7 @@ package com.hr.ai.domain.agentaccount.processor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hr.ai.cli.codex.CodexCli;
 import com.hr.ai.domain.agentaccount.dto.AgentAuthSnapshot;
 import com.hr.ai.domain.agentaccount.dto.AgentDeviceCode;
@@ -9,8 +10,10 @@ import com.hr.ai.domain.agentaccount.dto.AgentUsageSnapshot;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
 import com.hr.ai.domain.agentaccount.dto.response.CategoryAnalysisResponse;
 import com.hr.ai.domain.agentaccount.dto.response.InquiryAnalysisResponse;
+import com.hr.ai.domain.agentaccount.dto.response.InquiryReanalysisResponse;
 import com.hr.ai.domain.analysis.dto.CategoryAnalysisRequest;
 import com.hr.ai.domain.analysis.dto.InquiryAnalysisRequest;
+import com.hr.ai.domain.analysis.dto.InquiryReanalysisRequest;
 import com.hr.core.data.model.entity.agent.AgentType;
 import com.hr.core.global.exception.ServiceUnavailableException;
 import lombok.RequiredArgsConstructor;
@@ -119,6 +122,30 @@ public class CodexAgentProcessor implements AgentProcessor {
         // 모델 프로바이더 설정과 콘솔 입출력은 외부 API 클래스에서 처리한다.
         return codexCli.analyze(request.getAccessToken(), request.getInquiryId(), request.getSessionId(),
                 request.getWorkDirectory(), prompt, schema);
+    }
+
+    /**
+     * 현재 작업 차수 재분석
+     */
+    @Override
+    public AgentResponse<InquiryReanalysisResponse> inquiryReanalysis(InquiryReanalysisRequest request) {
+        // DB에 저장된 현재 차수의 보고서를 변경 기준으로 전달한다.
+        ObjectNode input = objectMapper.createObjectNode();
+        input.put("inquiryId", request.getInquiryId().toString());
+        input.put("processorId", request.getProcessorId().toString());
+        input.put("title", request.getTitle());
+        input.put("content", request.getContents());
+        input.set("previousReport", objectMapper.valueToTree(request.getPreviousReport()));
+        input.put("companyInstructions", request.getCompanyInstructions());
+
+        if (request.getAdditionalInstructions() != null && !request.getAdditionalInstructions().isBlank()) {
+            input.put("additionalInstructions", request.getAdditionalInstructions().strip());
+        }
+
+        // 재개한 세션의 대화를 참고해 변경된 항목만 받는다.
+        String prompt = resource("agent/prompt/inquiry-reanalysis.md").replace("{{input}}", input.toString());
+        return codexCli.reanalyze(request.getAccessToken(), request.getInquiryId(), request.getSessionId(),
+                request.getWorkDirectory(), prompt, resource("agent/schema/inquiry-reanalysis.json"));
     }
 
     /**

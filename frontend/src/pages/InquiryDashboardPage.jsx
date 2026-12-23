@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { inquiryDetailPath } from '../router/inquiryRoutes.js'
 import { inquiryApi } from '../api/inquiry.js'
 import { WorkEmpty, WorkStatus, WorkTitle } from '../components/WorkUi.jsx'
 import { inquiryStatusLabels } from '../interfaces/inquiryApi.js'
@@ -32,7 +33,7 @@ export default function InquiryDashboardPage() {
             const project = (projects.data || []).find(value => String(value.id) === String(item.projectId))
             const customer = (customers.data || []).find(value => String(value.id) === String(item.customerId))
             return <tr key={item.id}><td>{item.id}</td>
-              <td><Link to={`/inquiries/${scope}/${item.id}`}>{item.title}</Link></td><td>{customer?.customerName || '-'}</td>
+              <td><Link to={inquiryDetailPath(item.id)} state={{ inquiryListScope: scope }}>{item.title}</Link></td><td>{customer?.customerName || '-'}</td>
               <td><WorkStatus value={item.inquiryStatus} /></td></tr>
           })}</tbody></table> : <WorkEmpty />}</section>)}</div>
       <div className="prototype-dashboard-grid"><section className="prototype-section"><div className="prototype-section-head"><h2>현재 AI 실행 중인 작업</h2></div>

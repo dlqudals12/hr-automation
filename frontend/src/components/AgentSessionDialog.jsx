@@ -7,8 +7,9 @@ import { useAuth } from '../state/AuthContext.jsx'
 import AnalysisMarkdown from './AnalysisMarkdown.jsx'
 
 const formatTime = time => time?.replace('T', ' ').slice(0, 16)
+const formatExecutionTime = time => time?.replace('T', ' ').slice(0, 19)
 
-export default function AgentSessionDialog({ inquiryId, inquiry, customer, project, onClose }) {
+export default function AgentSessionDialog({ inquiryId, inquiry, customer, project, onClose, canReanalyze, onReanalyze }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const dialogRef = useRef(null)
@@ -66,7 +67,7 @@ export default function AgentSessionDialog({ inquiryId, inquiry, customer, proje
     } else if (followLatest.current && !prependRef.current) {
       stream.scrollTop = stream.scrollHeight
     }
-  }, [messages.length, history.isFetchingNextPage])
+  }, [messages.length, history.isFetchingNextPage, pendingExecutionId])
 
   useEffect(() => {
     if (!pendingExecutionId || !session.data?.canSend) return
@@ -79,8 +80,9 @@ export default function AgentSessionDialog({ inquiryId, inquiry, customer, proje
     async function onEvent(event) {
       const { type, contents } = event.detail
       if (contents?.inquiryId !== inquiryId ||
-        ![sseEventType.AGENT_CHAT_EXECUTION_FINISHED, sseEventType.INQUIRY_REANALYSIS_FINISHED].includes(type)) return
-      if (type === sseEventType.INQUIRY_REANALYSIS_FINISHED) {
+        ![sseEventType.AGENT_CHAT_EXECUTION_FINISHED, sseEventType.INQUIRY_REANALYSIS_FINISHED,
+          sseEventType.INQUIRY_ANALYSIS_COMPLETED].includes(type)) return
+      if (type !== sseEventType.AGENT_CHAT_EXECUTION_FINISHED) {
         queryClient.invalidateQueries({ queryKey: messagesKey })
         queryClient.invalidateQueries({ queryKey: sessionKey })
         return
@@ -124,6 +126,8 @@ export default function AgentSessionDialog({ inquiryId, inquiry, customer, proje
     aria-label="AI 작업 세션" onCancel={event => { event.preventDefault(); onClose() }}
     onClick={event => { if (event.currentTarget === event.target) onClose() }}>
     <header><h2>AI 작업 세션 · 문의 #{inquiryId}</h2><div className="prototype-inline-actions">
+      <button type="button" disabled={!canReanalyze || !session.data?.canSend || send.isPending || Boolean(pendingExecutionId)}
+        onClick={onReanalyze}>재분석</button>
       <button type="button" aria-expanded={contextOpen} onClick={() => setContextOpen(value => !value)}>컨텍스트</button>
       <button type="button" className="icon-button" aria-label="AI 작업 세션 닫기" onClick={onClose}>×</button>
     </div></header>
@@ -154,11 +158,18 @@ export default function AgentSessionDialog({ inquiryId, inquiry, customer, proje
             {messages.map(message => <article key={message.messageId} className={`prototype-chat-message role-${message.role.toLowerCase()}`}>
               <div className="prototype-message-head"><strong>{message.role === 'USER' ? message.requester : session.data?.agentType || 'AI'}</strong>
                 {message.role !== 'USER' && message.accountName && <span>{message.accountName}</span>}<time>{formatTime(message.createdAt)}</time></div>
+              {(message.role === 'ASSISTANT' || message.status === 'FAILED') &&
+                (message.startedAt || message.completedAt) && <div className="agent-message-timing">
+                {message.startedAt && <span>시작 <time dateTime={message.startedAt}>{formatExecutionTime(message.startedAt)}</time></span>}
+                {message.completedAt && <span>종료 <time dateTime={message.completedAt}>{formatExecutionTime(message.completedAt)}</time></span>}
+                {message.durationSeconds != null && <span>소요 <strong>{message.durationSeconds}초</strong></span>}
+              </div>}
               {message.content && <AnalysisMarkdown text={message.content} />}
               {message.role === 'USER' && message.status === 'FAILED' && <p role="status">답변을 완료하지 못했습니다.</p>}
               {message.files?.length > 0 && <div className="prototype-file-chips">{message.files.map(file =>
                 <a key={file.fileId} href={fileDownloadUrl(file.fileId)} download>{file.name}</a>)}</div>}
             </article>)}
+            {pendingExecutionId && <p className="prototype-chat-message prototype-muted" role="status">AI 답변 대기 중…</p>}
           </div>
         </div>
         <form className="prototype-chat-composer" onSubmit={submit}>

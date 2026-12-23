@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { inquiryApi } from '../api/inquiry.js'
 import { fileDownloadUrl } from '../api/file.js'
 import { agentSessionApi } from '../api/agentSession.js'
@@ -10,6 +10,7 @@ import { WorkEmpty, WorkModal, WorkStatus, WorkTitle } from '../components/WorkU
 import AnalysisMarkdown from '../components/AnalysisMarkdown.jsx'
 import { conditionOptions, processorStatusLabels } from '../interfaces/inquiryApi.js'
 import { useAuth } from '../state/AuthContext.jsx'
+import { inquiryListPath } from '../router/inquiryRoutes.js'
 
 const tabs = ['문의 정보', '분석 결과', '작업 실행', '처리 결과', '처리 이력', '답변']
 const formatTime = value => value ? value.replace('T', ' ').slice(0, 16) : '-'
@@ -25,15 +26,17 @@ function duration(start, end) {
 
 /** 문의 상세 API를 탭별로 조회해 프로토타입과 같은 정보 구조에 표시한다. */
 export default function InquiryDetailPage() {
-  const { scope = 'all', inquiryId } = useParams()
+  const { inquiryId } = useParams()
+  const { state: navigationState } = useLocation()
   const { token, user } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState('문의 정보')
   const [processorId, setProcessorId] = useState('')
   const [modal, setModal] = useState('')
   const [reason, setReason] = useState('')
-  const [reanalysisQuestion, setReanalysisQuestion] = useState('')
+  const [reanalysisInstructions, setReanalysisInstructions] = useState('')
   const [form, setForm] = useState(null)
   const [reply, setReply] = useState('')
   const [executionDraft, setExecutionDraft] = useState(null)
@@ -41,9 +44,17 @@ export default function InquiryDetailPage() {
   const detail = useQuery({ queryKey: ['inquiry', user?.id, inquiryId], queryFn: () => inquiryApi.detail(token, inquiryId) })
   const attachments = useQuery({ queryKey: ['inquiry-attachments', user?.id, inquiryId],
     queryFn: () => inquiryApi.attachments(token, inquiryId), enabled: tab === '문의 정보' && detail.isSuccess })
-  const workNos = useQuery({ queryKey: ['processor-work-nos', user?.id, inquiryId], queryFn: () => inquiryApi.workNos(token, inquiryId) })
+  const workNos = useQuery({ queryKey: ['processor-work-nos', user?.id, inquiryId], queryFn: () => inquiryApi.workNos(token, inquiryId),
+    refetchInterval: query => query.state.data?.some(work => work.status === 'ANALYZING') ? 5000 : false })
+  const failedFirstWork = workNos.data?.find(work => work.workNo === 1 && work.status === 'FAILED')
+  const firstAnalysis = useQuery({
+    queryKey: ['processor-analysis', user?.id, failedFirstWork?.processorId],
+    queryFn: () => inquiryApi.analysis(token, failedFirstWork.processorId),
+    enabled: Boolean(failedFirstWork)
+  })
   const history = useQuery({ queryKey: ['inquiry-history', user?.id, inquiryId], queryFn: () => inquiryApi.history(token, inquiryId), enabled: tab === '처리 이력' })
-  const analysis = useQuery({ queryKey: ['processor-analysis', user?.id, processorId], queryFn: () => inquiryApi.analysis(token, processorId), enabled: Boolean(processorId) })
+  const analysis = useQuery({ queryKey: ['processor-analysis', user?.id, processorId], queryFn: () => inquiryApi.analysis(token, processorId),
+    enabled: Boolean(processorId), refetchInterval: query => query.state.data?.status === 'ANALYZING' ? 5000 : false })
   const execution = useQuery({ queryKey: ['processor-execution', user?.id, processorId], queryFn: () => inquiryApi.execution(token, processorId), enabled: tab === '작업 실행' && Boolean(processorId) })
   const result = useQuery({ queryKey: ['processor-result', user?.id, processorId], queryFn: () => inquiryApi.result(token, processorId), enabled: tab === '처리 결과' && Boolean(processorId) })
   const projects = useQuery({ queryKey: ['projects', user?.id], queryFn: () => inquiryApi.projects(token) })
@@ -51,12 +62,19 @@ export default function InquiryDetailPage() {
   const categories = useQuery({ queryKey: ['inquiry-categories', user?.id], queryFn: () => inquiryApi.categories(token) })
   const users = useQuery({ queryKey: ['users', user?.id], queryFn: () => inquiryApi.users(token) })
 
-  useEffect(() => { setTab('문의 정보'); setProcessorId(''); setModal('') }, [inquiryId])
+  const linkedProcessorId = searchParams.get('processorId') || ''
+  const linkedAnalysis = searchParams.get('tab') === 'analysis'
+  useEffect(() => {
+    setTab(linkedAnalysis ? '분석 결과' : '문의 정보')
+    setProcessorId(linkedAnalysis ? linkedProcessorId : '')
+    setModal('')
+  }, [inquiryId, linkedAnalysis, linkedProcessorId])
   useEffect(() => {
     if (workNos.data?.length && !workNos.data.some(item => String(item.processorId) === String(processorId))) {
-      setProcessorId(String(workNos.data[0].processorId))
+      setProcessorId(String(workNos.data.find(work => String(work.processorId) === linkedProcessorId)?.processorId
+        || workNos.data[0].processorId))
     }
-  }, [workNos.data, processorId])
+  }, [workNos.data, processorId, linkedProcessorId])
   useEffect(() => { if (detail.data) setReply(detail.data.replyContent || '') }, [detail.data])
   useEffect(() => {
     setExecutionDraft(execution.data ? { conditions: execution.data.conditions || [], content: execution.data.content || '',
@@ -74,15 +92,15 @@ export default function InquiryDetailPage() {
   const completeReply = useMutation({ mutationFn: payload => inquiryApi.reply(token, payload), onSuccess: () => { refresh(); setMessage('답변을 완료했습니다.') } })
   const saveExecution = useMutation({ mutationFn: payload => inquiryApi.saveExecution(token, payload), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['processor-execution', user?.id, processorId] }); setMessage('처리 조건을 저장했습니다.') } })
   const reanalysis = useMutation({
-    mutationFn: () => agentSessionApi.reanalyze(processorId, reanalysisQuestion.trim() || null),
-    onSuccess: ({ processorId: nextId, workNo }) => {
-      queryClient.setQueryData(['processor-work-nos', user?.id, inquiryId], current => [
-        { processorId: nextId, workNo, status: 'ANALYZING' }, ...(current || []).filter(work => work.processorId !== nextId)
-      ])
-      setProcessorId(nextId)
+    mutationFn: () => agentSessionApi.reanalyze(processorId, reanalysisInstructions.trim()),
+    onSuccess: ({ processorId: updatedId }) => {
+      queryClient.setQueryData(['processor-work-nos', user?.id, inquiryId], current =>
+        current?.map(work => String(work.processorId) === updatedId ? { ...work, status: 'ANALYZING' } : work))
       setTab('분석 결과')
       setModal('')
       queryClient.invalidateQueries({ queryKey: ['processor-work-nos', user?.id, inquiryId] })
+      queryClient.invalidateQueries({ queryKey: ['processor-analysis', user?.id, updatedId] })
+      queryClient.invalidateQueries({ queryKey: ['processor-execution', user?.id, updatedId] })
     }
   })
 
@@ -108,16 +126,22 @@ export default function InquiryDetailPage() {
   const conditions = executionDraft?.conditions || []
   const tasks = execution.data?.tasks || []
   const selectedTaskIds = executionDraft?.selectedTaskIds || []
-  const canConfigure = Boolean(executionDraft && execution.data?.status === 'READY' &&
+  const canConfigure = Boolean(executionDraft && selectedWork?.status === 'READY' && execution.data?.status === 'READY' &&
     !['COMPLETED', 'REJECTED'].includes(inquiry?.inquiryStatus) && !saveExecution.isPending)
-  const canReanalyze = inquiry?.inquiryStatus === 'IN_PROGRESS' &&
-    String(workNos.data?.[0]?.processorId) === processorId && ['COMPLETED', 'FAILED'].includes(selectedWork?.status)
+  const canReanalyze = selectedWork?.status === 'READY' &&
+    !['COMPLETED', 'REJECTED'].includes(inquiry?.inquiryStatus) && !reanalysis.isPending
   const report = analysis.data
 
   function refreshWork() {
     workNos.refetch()
     analysis.refetch()
     execution.refetch()
+  }
+
+  function openReanalysis() {
+    reanalysis.reset()
+    setReanalysisInstructions('')
+    setModal('reanalyze')
   }
 
   function saveEdit(event) {
@@ -127,11 +151,12 @@ export default function InquiryDetailPage() {
   }
 
   return <><WorkTitle section="HR 운영" parent="문의 관리" title={`문의 #${inquiryId}`} description={inquiry?.title || '문의 상세'}
-    actions={<><button onClick={() => navigate(`/inquiries/${scope}`)}>목록</button>
+    actions={<><button onClick={() => navigate(inquiryListPath(navigationState?.inquiryListScope))}>목록</button>
       <button disabled={!canEdit} onClick={() => { setForm({ title: inquiry.title, content: inquiry.content,
         categoryId: inquiry.categoryId || '', userId: inquiry.userId || '' }); setModal('edit') }}>수정</button>
       <button disabled={!inquiry} onClick={() => setModal('agent-session')}>AI 작업 세션 열기</button>
-      <button disabled title="AI 분석 요청 API가 아직 없습니다.">문의 분석</button>
+      {failedFirstWork && firstAnalysis.data?.analysisFailureReason && !firstAnalysis.data.reportContent &&
+        <button disabled title="AI 분석 요청 API가 아직 없습니다.">문의 분석</button>}
       {inquiry?.inquiryStatus === 'RECEIVED' && <><button disabled={status.isPending} onClick={() => status.mutate({ inquiryId, inquiryStatus: 'IN_PROGRESS' })}>접수</button>
         <button onClick={() => setModal('reject')}>반려</button></>}</>} />
     {failure && <p className="error" role="alert">{failure.message}</p>}
@@ -155,7 +180,8 @@ export default function InquiryDetailPage() {
               {report?.reportContent && <button className="ped-analysis-link" onClick={() => setTab('분석 결과')}>분석 보고서 보기 →</button>}</>}</div>
             {Boolean(workNos.data?.length) && <div className="ped-work-picker"><label>작업 차수<select value={processorId} onChange={event => setProcessorId(event.target.value)}>
             {workNos.data.map(work => <option value={work.processorId} key={work.processorId}>{work.workNo}차{tab !== '분석 결과' && ` · ${processorStatusLabels[work.status] || work.status}`}</option>)}</select></label>
-              {tab === '작업 실행' && <button onClick={refreshWork}>새로고침</button>}</div>}</div>}
+              {tab === '작업 실행' && <><button onClick={refreshWork}>새로고침</button>
+                <button disabled={!canReanalyze} onClick={openReanalysis}>재분석</button></>}</div>}</div>}
         {tab === '문의 정보' && <><h2>문의 내용</h2><p className="prototype-document">{inquiry.content}</p>
           <div className="prototype-two-col"><div><h3>접수 정보</h3><dl><dt>문의 번호</dt><dd>{inquiry.id}</dd>
             <dt>고객사</dt><dd>{customer?.customerName || '-'}</dd><dt>프로젝트</dt><dd>{project?.projectName || inquiry.projectId}</dd><dt>담당자</dt><dd>{assignee?.userName || '미지정'}</dd>
@@ -205,7 +231,6 @@ export default function InquiryDetailPage() {
             : <WorkEmpty>예상 작업이 없습니다.</WorkEmpty>}
           <div className="prototype-execution-footer"><span>선택된 작업 {selectedTaskIds.length}건</span><div>
             <button disabled={!canConfigure} onClick={() => saveExecution.mutate({ processorId, ...executionDraft })}>조건 저장</button>
-            {canReanalyze && <button onClick={() => { reanalysis.reset(); setReanalysisQuestion(''); setModal('reanalyze') }}>다음 차수 재분석</button>}
             <button className="primary" disabled title="AI 문제 해결 실행 API가 아직 없습니다.">문제 해결 실행</button></div></div></section>
           <aside className="ped-card"><h3>AI 분석 요약</h3>
             {analysis.isPending ? <WorkEmpty>분석 요약을 불러오는 중입니다.</WorkEmpty> : report?.reportContent ?
@@ -227,13 +252,14 @@ export default function InquiryDetailPage() {
             onClick={() => completeReply.mutate({ inquiryId, replyContent: reply.trim() })}>답변 완료</button></div></>}
       </section></>}
     {modal === 'agent-session' && inquiry && <AgentSessionDialog key={inquiryId} inquiryId={inquiryId}
-      inquiry={inquiry} customer={customer} project={project} onClose={() => setModal('')} />}
-    {modal === 'reanalyze' && <WorkModal title="다음 차수 재분석" onClose={() => !reanalysis.isPending && setModal('')}
+      inquiry={inquiry} customer={customer} project={project} onClose={() => setModal('')}
+      canReanalyze={canReanalyze} onReanalyze={openReanalysis} />}
+    {modal === 'reanalyze' && <WorkModal title="현재 차수 재분석" onClose={() => !reanalysis.isPending && setModal('')}
       footer={<><button disabled={reanalysis.isPending} onClick={() => setModal('')}>취소</button>
-        <button className="primary" disabled={reanalysis.isPending} onClick={() => reanalysis.mutate()}>재분석</button></>}>
-      <label className="prototype-field">추가 질문 (선택)<textarea rows="4" value={reanalysisQuestion}
+        <button className="primary" disabled={!canReanalyze} onClick={() => reanalysis.mutate()}>재분석</button></>}>
+      <label className="prototype-field">추가 작업 지시 (선택)<textarea rows="4" maxLength={65535} value={reanalysisInstructions}
         placeholder="비워두면 기존 작업 세션 대화를 바탕으로 재분석합니다."
-        onChange={event => setReanalysisQuestion(event.target.value)} disabled={reanalysis.isPending} /></label>
+        onChange={event => setReanalysisInstructions(event.target.value)} disabled={reanalysis.isPending} /></label>
       {reanalysis.isError && <p className="error" role="alert">{reanalysis.error.message}</p>}
     </WorkModal>}
     {modal === 'reject' && <WorkModal title="문의 반려" onClose={() => setModal('')}

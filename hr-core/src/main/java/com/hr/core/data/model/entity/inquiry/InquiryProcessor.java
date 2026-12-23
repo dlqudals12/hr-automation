@@ -151,6 +151,15 @@ public class InquiryProcessor extends BaseEntity {
     }
 
     /**
+     * 기존 분석을 유지하고 재분석 실패 기록
+     */
+    public void failReanalysis(String reason) {
+        // 기존 보고서와 작업 조건으로 다시 검토할 수 있도록 실행 준비 상태로 되돌린다.
+        this.analysisFailureReason = reason;
+        this.status = ProcessorStatus.READY;
+    }
+
+    /**
      * 작업 시작
      */
     public void start(LocalDateTime startedAt) {

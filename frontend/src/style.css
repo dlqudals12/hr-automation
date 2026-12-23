@@ -330,3 +330,96 @@
   padding: 0.75rem;
   background: var(--p-bg);
 }
+
+.prototype-workspace {
+  --notification-bg: #fff;
+  --notification-border: #e2e8f0;
+  --notification-title: #0f172a;
+  --notification-muted: #475569;
+  --notification-success: #15803d;
+  --notification-link: #1d4ed8;
+  --notification-close: #64748b;
+}
+
+.prototype-workspace.dark {
+  --notification-bg: #202737;
+  --notification-border: #3a465d;
+  --notification-title: #f1f5f9;
+  --notification-muted: #aebbd0;
+  --notification-success: #86efac;
+  --notification-link: #93c5fd;
+  --notification-close: #aebbd0;
+}
+
+.notification-alert,
+.Toastify__toast.analysis-toast-card {
+  background: var(--notification-bg);
+  color: var(--notification-title);
+  border: 1px solid var(--notification-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0f172a24;
+}
+
+.notification-alert {
+  width: min(320px, calc(100vw - 32px));
+  padding: 20px;
+  text-align: center;
+}
+
+.notification-alert::backdrop { background: #0f172a80; }
+.notification-alert h2 { margin: 10px 0 6px; color: inherit; font-size: 15px; }
+.notification-alert p { margin: 0 0 14px; color: var(--notification-muted); font-size: 13px; }
+.notification-alert button.primary { font-size: 13px; }
+
+.notification-check {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--notification-success);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.prototype-workspace .Toastify__toast-container {
+  --toastify-toast-width: 320px;
+  --toastify-toast-offset: 24px;
+}
+
+.analysis-toast-content { display: flex; align-items: flex-start; gap: 10px; padding-right: 18px; }
+.analysis-toast-content strong { display: block; font-size: 14px; line-height: 1.4; }
+.analysis-toast-content p { margin: 4px 0; color: var(--notification-muted); font-size: 13px; }
+.analysis-toast-content a { color: var(--notification-link); font-size: 13px; font-weight: 600; }
+.analysis-toast-card .Toastify__progress-bar { height: 2px; background: var(--notification-success); }
+.analysis-toast-card .Toastify__close-button {
+  background: transparent;
+  border: 0;
+  color: var(--notification-close);
+  opacity: 1;
+}
+
+.agent-message-timing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--p-muted);
+  font-size: 12px;
+}
+
+/* 팝업이 놓인 동안 문서와 작업 영역의 배경 스크롤을 잠근다. */
+html:has(:is(dialog[open], .prototype-modal-backdrop, .prototype-chat-dialog-backdrop)),
+body:has(:is(dialog[open], .prototype-modal-backdrop, .prototype-chat-dialog-backdrop)),
+body:has(:is(dialog[open], .prototype-modal-backdrop, .prototype-chat-dialog-backdrop))
+  .prototype-workspace > :is(.prototype-main, .prototype-sidebar) {
+  overflow: hidden;
+}
+
+/* 팝업 안에서 스크롤 끝에 닿아도 배경으로 스크롤을 넘기지 않는다. */
+:is(dialog[open], .prototype-modal-backdrop, .prototype-chat-dialog-backdrop),
+:is(dialog[open], .prototype-modal-backdrop, .prototype-chat-dialog-backdrop) * {
+  overscroll-behavior: contain;
+}

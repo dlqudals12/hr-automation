@@ -6,10 +6,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 
 /**
- * 다음 차수를 생성해 기존 문의 대화로 재분석을 요청한다.
+ * 선택한 작업 차수를 기존 대화로 재분석한다.
  */
 @Getter
-@Schema(description = "다음 차수 재분석 요청")
+@Schema(description = "현재 차수 재분석 요청")
 public class AgentReanalysisRequest {
 
     @NotNull
@@ -17,6 +17,6 @@ public class AgentReanalysisRequest {
     private Long processorId;
 
     @Size(max = 65535)
-    @Schema(description = "기존 대화에 덧붙일 선택 질문")
-    private String question;
+    @Schema(description = "재분석에 반영할 추가 작업 지시 (선택)")
+    private String additionalInstructions;
 }

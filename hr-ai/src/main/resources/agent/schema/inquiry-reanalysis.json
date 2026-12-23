@@ -1,0 +1,74 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": ["string", "null"],
+      "description": "변경된 분석 요약. 변경이 없으면 null."
+    },
+    "cause": {
+      "type": ["string", "null"],
+      "description": "변경된 발생 원인과 근거. 변경이 없으면 null."
+    },
+    "sections": {
+      "type": "array",
+      "description": "변경된 보고서 절만 포함한다. 변경이 없으면 빈 배열.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "heading": {
+            "type": "string",
+            "description": "기존 Markdown 2단계 절 제목에서 ##와 공백을 뺀 텍스트. 기존 제목의 번호는 포함한다."
+          },
+          "content": {
+            "type": "string",
+            "description": "절 제목을 제외한 변경된 Markdown 본문"
+          }
+        },
+        "required": ["heading", "content"],
+        "additionalProperties": false
+      }
+    },
+    "tasks": {
+      "type": ["array", "null"],
+      "description": "작업 목록이 달라진 경우의 새 전체 목록. 유지하려면 null, 모두 제거하려면 빈 배열.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sortOrder": {
+            "type": "integer",
+            "description": "1부터 시작하는 작업 순서"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "소스 수정",
+              "DB Routine 수정",
+              "DB Schema 수정",
+              "데이터 수정",
+              "로그 확인",
+              "테스트 데이터 생성",
+              "검증 수행"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "작업 대상과 구체적인 내용"
+          }
+        },
+        "required": [
+          "sortOrder",
+          "type",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "summary",
+    "cause",
+    "sections",
+    "tasks"
+  ],
+  "additionalProperties": false
+}

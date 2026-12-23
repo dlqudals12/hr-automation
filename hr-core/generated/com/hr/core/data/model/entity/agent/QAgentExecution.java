@@ -39,6 +39,8 @@ public class QAgentExecution extends EntityPathBase<AgentExecution> {
     //inherited
     public final StringPath createdBy = _super.createdBy;
 
+    public final NumberPath<Long> durationSeconds = createNumber("durationSeconds", Long.class);
+
     public final StringPath errorCode = createString("errorCode");
 
     public final StringPath errorMessage = createString("errorMessage");

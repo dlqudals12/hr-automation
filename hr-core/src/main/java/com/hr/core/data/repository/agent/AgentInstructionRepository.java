@@ -57,8 +57,8 @@ public interface AgentInstructionRepository extends JpaRepository<AgentInstructi
      */
     @Modifying
     @Query(value = """
-            INSERT INTO AGENT_INSTRUCTION (OWNER_TYPE, SCOPE_TYPE, TITLE, CONTENT, CREATED_BY, CREATED_AT)
-            VALUES ('COMPANY', 'GLOBAL', '공통 지침', :content, :loginId, CURRENT_TIMESTAMP(6))
+            INSERT INTO AGENT_INSTRUCTION (OWNER_TYPE, SCOPE_TYPE, TITLE, CONTENT, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)
+            VALUES ('COMPANY', 'GLOBAL', '공통 지침', :content, :loginId, CURRENT_TIMESTAMP(6), :loginId, CURRENT_TIMESTAMP(6))
             ON DUPLICATE KEY UPDATE CONTENT = VALUES(CONTENT), UPDATED_BY = VALUES(CREATED_BY),
                 UPDATED_AT = CURRENT_TIMESTAMP(6)
             """, nativeQuery = true)

@@ -59,7 +59,6 @@ hr:
       analysis-timeout-seconds: ${CODEX_ANALYSIS_TIMEOUT_SECONDS:600}
       token-key-base64: ${AGENT_TOKEN_KEY_BASE64:}
     async:
-      inquiry-registered-listener:
-        core-size: 2
-        max-size: 4
-        queue-capacity: 100
+      core-size: 20
+      max-size: 50
+      queue-capacity: 100

@@ -858,6 +858,7 @@ CREATE TABLE IF NOT EXISTS AGENT_EXECUTION (
     ERROR_MESSAGE           TEXT            NULL COMMENT 'AI 실행 실패 사유',
     STARTED_AT              DATETIME(6)     NULL COMMENT 'AI 실행 시작 일시',
     COMPLETED_AT            DATETIME(6)     NULL COMMENT 'AI 실행 종료 일시',
+    DURATION_SECONDS        BIGINT AS (TIMESTAMPDIFF(SECOND, STARTED_AT, COMPLETED_AT)) VIRTUAL COMMENT 'AI 실행 소요 시간(초)',
     CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
     CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
     UPDATED_BY              VARCHAR(255)    NULL COMMENT '수정자 로그인 ID',
@@ -923,6 +924,9 @@ CREATE TABLE IF NOT EXISTS AGENT_SESSION_MESSAGE (
     INPUT_TOKENS            BIGINT          NULL COMMENT '입력 토큰 사용량',
     CACHED_INPUT_TOKENS     BIGINT          NULL COMMENT '캐시된 입력 토큰 사용량',
     OUTPUT_TOKENS           BIGINT          NULL COMMENT '출력 토큰 사용량',
+    STARTED_AT              DATETIME(6)     NULL COMMENT '메시지의 AI 실행 시작 일시',
+    COMPLETED_AT            DATETIME(6)     NULL COMMENT '메시지의 AI 실행 종료 일시',
+    DURATION_SECONDS        BIGINT AS (TIMESTAMPDIFF(SECOND, STARTED_AT, COMPLETED_AT)) VIRTUAL COMMENT '메시지의 AI 실행 소요 시간(초)',
     CREATED_BY              VARCHAR(255)    NOT NULL COMMENT '등록자 로그인 ID',
     CREATED_AT              DATETIME(6)     NOT NULL COMMENT '등록 일시',
 

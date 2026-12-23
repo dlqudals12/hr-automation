@@ -8,6 +8,7 @@ import com.hr.ai.domain.agentaccount.dto.AgentUsageSnapshot;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
 import com.hr.ai.domain.agentaccount.dto.response.CategoryAnalysisResponse;
 import com.hr.ai.domain.agentaccount.dto.response.InquiryAnalysisResponse;
+import com.hr.ai.domain.agentaccount.dto.response.InquiryReanalysisResponse;
 import com.hr.ai.global.properties.AgentAccountProperties;
 import com.hr.core.global.exception.ConflictException;
 import com.hr.core.global.exception.ServiceUnavailableException;
@@ -15,6 +16,7 @@ import com.hr.core.global.util.PatternUtils;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.*;
@@ -28,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 
@@ -42,6 +45,9 @@ public class CodexCli {
     private final AgentAccountProperties agentAccountProperties;
 
     private final ObjectMapper objectMapper;
+
+    @Qualifier("codexTimeoutScheduler")
+    private final ScheduledExecutorService codexTimeoutScheduler;
 
     private final Map<Path, Process> loginProcesses = new ConcurrentHashMap<>();
 
@@ -220,6 +226,24 @@ public class CodexCli {
     }
 
     /**
+     * 문의 재분석 요청
+     */
+    public AgentResponse<InquiryReanalysisResponse> reanalyze(
+            String accessToken, Long inquiryId, String sessionId,
+            String workDirectory, String prompt, String schema) {
+
+        // 재분석에는 기존 세션의 대화가 필요하다.
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new ServiceUnavailableException("재분석할 Codex 세션 ID 없음");
+        }
+
+        // 기존 문의 세션에서 보고서 변경 항목을 별도 응답 형식으로 받는다.
+        return analyze(accessToken, "inquiry", inquiryId, sessionId,
+                workDirectory, prompt, schema, InquiryReanalysisResponse.class, ignored -> {
+                });
+    }
+
+    /**
      * 문의 작업 세션 대화 실행
      */
     public AgentResponse<String> chat(String accessToken, Long inquiryId, String sessionId,
@@ -300,8 +324,9 @@ public class CodexCli {
 
             log.info("Codex Home: {}", sessionHome.toAbsolutePath());
 
-            FutureTask<AgentResponse<T>> resultTask = new FutureTask<>(
-                    () -> exchangeAnalysis(
+            // AI 작업 스레드에서 직접 응답을 읽고, 시한이 지나면 예약 실행기가 프로세스를 종료한다.
+            AgentResponse<T> result = exchangeWithDeadline(startedProcess,
+                    agentAccountProperties.getAnalysisTimeoutSeconds(), () -> exchangeAnalysis(
                             startedProcess,
                             accessToken,
                             sessionId,
@@ -310,12 +335,6 @@ public class CodexCli {
                             prompt,
                             schema,
                             responseType, onSessionOpened));
-
-            Thread.ofVirtual().name("codex-inquiry-analysis").start(resultTask);
-
-            AgentResponse<T> result = resultTask.get(
-                    agentAccountProperties.getAnalysisTimeoutSeconds(),
-                    TimeUnit.SECONDS);
 
             log.info("Codex 분석 완료. scopeId={}, sessionId={}",
                     scopeId, result.getSessionId());
@@ -330,7 +349,6 @@ public class CodexCli {
                     scopeId, sessionId, exception);
 
             throw new ServiceUnavailableException("Codex 문의 분석 중단");
-
         } catch (TimeoutException exception) {
             // 설정된 분석 제한 시간 내에 응답을 받지 못한 경우를 구분한다.
             log.error("Codex 분석 시간 초과. scopeId={}, sessionId={}, timeout={}초",
@@ -338,21 +356,6 @@ public class CodexCli {
                     agentAccountProperties.getAnalysisTimeoutSeconds(), exception);
 
             throw new ServiceUnavailableException("Codex 문의 분석 시간 초과");
-
-        } catch (ExecutionException exception) {
-            // FutureTask 내부에서 발생한 실제 예외를 추출한다.
-            Throwable cause = exception.getCause();
-
-            log.error("Codex 분석 응답 처리 실패. scopeId={}, sessionId={}",
-                    scopeId, sessionId, cause);
-
-            // 이미 정의된 서비스 예외는 기존 메시지를 유지한다.
-            if (cause instanceof ServiceUnavailableException serviceException) {
-                throw serviceException;
-            }
-
-            throw new ServiceUnavailableException("Codex 분석 응답 처리 실패");
-
         } catch (IOException exception) {
             // 디렉터리 생성과 프로세스 실행 및 입출력 오류를 처리한다.
             log.error("Codex 프로세스 입출력 실패. scopeId={}, sessionId={}",
@@ -373,20 +376,79 @@ public class CodexCli {
             throw new ServiceUnavailableException("Codex 문의 분석 실패");
         } finally {
             if (process != null) {
-                try {
-                    process.getOutputStream().close();
-
-                    if (!process.waitFor(10, TimeUnit.SECONDS)) {
-                        process.descendants()
-                                .forEach(ProcessHandle::destroyForcibly);
-
-                        process.destroyForcibly();
-                    }
-                } catch (Exception e) {
-                    process.destroyForcibly();
-                    log.warn("Codex 프로세스 종료 실패", e);
-                }
+                closeAnalysisProcess(process);
             }
+        }
+    }
+
+    /**
+     * Codex 동기 입출력 시한 적용
+     */
+    private <T> T exchangeWithDeadline(Process process, long timeoutSeconds, Callable<T> exchange) throws Exception {
+        // 정상 종료와 타임아웃 중 먼저 확정된 쪽만 종료 상태를 기록한다.
+        AtomicBoolean finished = new AtomicBoolean();
+
+        ScheduledFuture<?> deadline = codexTimeoutScheduler.schedule(() -> {
+
+            if (finished.compareAndSet(false, true)) {
+                destroyProcessTree(process);
+            }
+        }, timeoutSeconds, TimeUnit.SECONDS);
+
+        T result;
+
+        try {
+            result = exchange.call();
+        } catch (Exception exception) {
+
+            if (finished.compareAndSet(false, true)) {
+                throw exception;
+            }
+
+            // 프로세스 강제 종료로 파이프가 닫혔으면 입출력 오류 대신 타임아웃으로 분류한다.
+            TimeoutException timeout = new TimeoutException("Codex 분석 시한 초과");
+            timeout.initCause(exception);
+            throw timeout;
+        } finally {
+            deadline.cancel(false);
+        }
+
+        if (!finished.compareAndSet(false, true)) {
+            throw new TimeoutException("Codex 분석 시한 초과");
+        }
+
+        return result;
+    }
+
+    /**
+     * Codex 분석 프로세스 정리
+     */
+    private void closeAnalysisProcess(Process process) {
+        try {
+            // 정상 응답 뒤에는 표준 입력을 닫아 프로세스가 스스로 종료하게 한다.
+            process.getOutputStream().close();
+
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                destroyProcessTree(process);
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            destroyProcessTree(process);
+        } catch (IOException exception) {
+            destroyProcessTree(process);
+            log.warn("Codex 프로세스 종료 실패", exception);
+        }
+    }
+
+    /**
+     * Codex 프로세스 트리 강제 종료
+     */
+    private void destroyProcessTree(Process process) {
+        // 하위 프로세스가 상속한 파이프도 함께 닫히도록 트리 전체를 종료한다.
+        try {
+            process.descendants().forEach(ProcessHandle::destroyForcibly);
+        } finally {
+            process.destroyForcibly();
         }
     }
 
@@ -428,7 +490,6 @@ public class CodexCli {
                 "-c", "approval_policy=\"never\"",
                 "-c", "sandbox_mode=\"read-only\"",
                 "-c", "history.persistence=\"save-all\""
-//               , "-c", "ephemeral=false"
         ));
 
         // Windows에서만 네이티브 샌드박스 옵션을 전달한다.

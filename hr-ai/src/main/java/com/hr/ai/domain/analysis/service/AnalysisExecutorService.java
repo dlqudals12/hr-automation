@@ -4,6 +4,7 @@ import com.hr.ai.domain.agentaccount.dto.AgentCategoryDto;
 import com.hr.ai.domain.agentaccount.dto.AgentUsageSnapshot;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
 import com.hr.ai.domain.agentaccount.dto.response.InquiryAnalysisResponse;
+import com.hr.ai.domain.agentaccount.dto.response.InquiryReanalysisResponse;
 import com.hr.ai.domain.agentaccount.processor.AgentProcessor;
 import com.hr.ai.domain.agentaccount.processor.AgentProcessorRegistry;
 import com.hr.ai.domain.agentaccount.service.AgentAccountService;
@@ -12,12 +13,13 @@ import com.hr.ai.domain.agentinstruction.service.AgentInstructionService;
 import com.hr.ai.domain.analysis.dto.AnalysisRun;
 import com.hr.ai.domain.analysis.dto.CategoryAnalysisRequest;
 import com.hr.ai.domain.analysis.dto.InquiryAnalysisRequest;
+import com.hr.ai.domain.analysis.dto.InquiryReanalysisRequest;
 import com.hr.core.data.dto.CustomUserDetails;
 import com.hr.core.data.model.entity.agent.AgentAccount;
+import com.hr.core.data.model.entity.agent.AgentExecution;
 import com.hr.core.data.model.entity.agent.AgentSessionType;
 import com.hr.core.data.model.entity.agent.AgentType;
-import com.hr.core.data.model.entity.inquiry.InquiryProcessor;
-import com.hr.core.data.repository.agent.AgentSessionMessageRepository;
+import com.hr.core.data.repository.agent.AgentExecutionRepository;
 import com.hr.core.data.repository.processor.InquiryProcessorRepository;
 import com.hr.core.data.model.entity.inquiry.Inquiry;
 import com.hr.core.data.model.entity.inquiry.InquiryCategory;
@@ -35,10 +37,8 @@ import com.hr.core.global.util.AuthUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.data.domain.PageRequest;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 문의 등록 후 카테고리 판정과 최초 분석을 순서대로 실행한다.
@@ -55,7 +55,7 @@ public class AnalysisExecutorService implements AnalysisExecutor {
     private final InquiryRepository inquiryRepository;
     private final InquiryCategoryRepository inquiryCategoryRepository;
     private final InquiryProcessorRepository inquiryProcessorRepository;
-    private final AgentSessionMessageRepository agentSessionMessageRepository;
+    private final AgentExecutionRepository agentExecutionRepository;
 
     private final AgentProcessorRegistry agentProcessorRegistry;
     private final AgentTokenEncryptor agentTokenEncryptor;
@@ -64,55 +64,40 @@ public class AnalysisExecutorService implements AnalysisExecutor {
     private final AnalysisPersistenceService analysisPersistenceService;
 
     /**
-     * 고정 문의 세션의 다음 차수 재분석
+     * 고정 문의 세션의 현재 차수 재분석
      */
-    public void reanalyze(Long processorId, String question) {
-        AnalysisRun run = null;
-
+    public void reanalyze(Long processorId, Long executionId, String additionalInstructions) {
         try {
-            // 저장된 차수와 요청 담당자를 기준으로 재분석 대상을 확인한다.
-            InquiryProcessor processor = inquiryProcessorRepository.findReanalysisById(processorId)
+            // 접수된 실행 이력에서 요청자, 고정 세션, 실행 계정을 가져온다.
+            AgentExecution execution = agentExecutionRepository.findReanalysisById(executionId)
                     .orElseThrow(DataNotFoundException::new);
-            Inquiry inquiry = processor.getInquiry();
-            Long userId = processor.getUser().getId();
-            UserSetting setting = userSettingRepository.findByUser_Id(userId).orElse(null);
-            AgentType agentType = processor.getAgentSession() != null ? processor.getAgentSession().getAgentType()
-                    : setting == null || setting.getAgentType() == null ? AgentType.CODEX : setting.getAgentType();
-            AgentAccount account = agentAccountRepository.findAvailableAccount(agentType, userId)
-                    .orElseThrow(() -> new DataNotFoundException("사용 가능한 AI 계정이 없음"));
+            Inquiry inquiry = execution.getInquiryProcessor().getInquiry();
+            AgentAccount account = execution.getAgentAccount();
+            AgentType agentType = execution.getAgentSession().getAgentType();
             Long projectId = inquiry.getProject().getId();
             GitRepository gitRepository = gitRepositoryRepository.findFirstByProject_IdOrderBySortOrderAscIdAsc(projectId)
                     .orElseThrow(() -> new DataNotFoundException("프로젝트 Git 저장소를 찾을 수 없음"));
 
-            // 추가 질문이 비어도 기존 세션의 최근 대화에 근거해 보고서를 갱신한다.
-            run = analysisPersistenceService.beginInquiry(processorId, account,
-                    setting == null ? null : setting.getModel(), setting == null ? null : setting.getReasoningEffort());
-            String transcript = agentSessionMessageRepository
-                    .findByAgentSession_IdAndMessageTypeOrderByCreatedAtDescIdDesc(run.getSessionId(), "CHAT", PageRequest.of(0, 12))
-                    .reversed().stream().map(message -> message.getRole() + ": " + message.getContent()
-                            .substring(0, Math.min(message.getContent().length(), 3000)))
-                    .collect(Collectors.joining("\n"));
-            String context = "기존 문의 대화와 이전 분석을 바탕으로 원인을 재분석하세요. 실제 수정은 하지 마세요.\n"
-                    + transcript;
-
-            if (question != null && !question.isBlank()) {
-                context += "\n추가 질문: " + question.strip();
-            }
-
-            InquiryAnalysisRequest request = InquiryAnalysisRequest.builder()
+            // 기존 Codex 세션을 재개하고 선택 차수의 DB 보고서를 변경 기준으로 사용한다.
+            AnalysisRun run = AnalysisRun.builder().executionId(executionId)
+                    .sessionId(execution.getAgentSession().getId())
+                    .externalSessionId(execution.getAgentSession().getExternalSessionId()).build();
+            InquiryAnalysisResponse previousReport = analysisPersistenceService.previousReport(processorId);
+            InquiryReanalysisRequest request = InquiryReanalysisRequest.builder()
                     .accessToken(agentTokenEncryptor.decrypt(account.getAccessToken()))
-                    .inquiryId(inquiry.getId()).sessionId(run.getExternalSessionId())
+                    .inquiryId(inquiry.getId()).processorId(processorId).sessionId(run.getExternalSessionId())
                     .workDirectory(gitRepository.getLocalPath()).title(inquiry.getTitle()).contents(inquiry.getContent())
-                    .addContents(context).companyInstructions(agentInstructionService.analysisInstructions(projectId)).build();
+                    .previousReport(previousReport).additionalInstructions(additionalInstructions)
+                    .companyInstructions(agentInstructionService.analysisInstructions(projectId)).build();
             analysisPersistenceService.start(run);
-            AgentResponse<InquiryAnalysisResponse> result = agentProcessorRegistry.processor(agentType).inquiryAnalysis(request);
-            analysisPersistenceService.completeInquiry(run, result);
+            AgentResponse<InquiryReanalysisResponse> result = agentProcessorRegistry.processor(agentType).inquiryReanalysis(request);
+            analysisPersistenceService.completeReanalysis(run, previousReport, result);
             recordAccountUsage(account.getId(), result.getAccountUsage());
         } catch (RuntimeException exception) {
-            // 재분석 결과 대신 실패 사유를 새 차수에 기록한다.
+            // 실패해도 현재 차수의 기존 보고서와 예상 작업은 보존한다.
             String reason = exception instanceof BusinessException ? exception.getMessage()
                     : "문의 재분석 처리 중 오류가 발생했습니다.";
-            analysisPersistenceService.fail(processorId, run, reason);
+            analysisPersistenceService.failReanalysis(processorId, executionId, reason);
             throw exception;
         }
     }

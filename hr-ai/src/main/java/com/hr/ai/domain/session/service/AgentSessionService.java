@@ -186,7 +186,8 @@ public class AgentSessionService {
                 .user(user).agentAccount(account).agentSession(session).inquiryProcessor(latest)
                 .executionType(CHAT).build());
         AgentSessionMessage message = agentSessionMessageRepository.save(AgentSessionMessage.builder()
-                .agentSession(session).agentExecution(execution).role("USER").messageType(CHAT).content(text).build());
+                .agentSession(session).agentExecution(execution).role("USER").messageType(CHAT).content(text)
+                .createdBy(user.getLoginId()).build());
 
         // 원본과 메타데이터를 질문에 연결한 뒤에만 비동기 실행을 접수한다.
         for (MultipartFile attachment : files) {
@@ -201,44 +202,49 @@ public class AgentSessionService {
     }
 
     /**
-     * 다음 차수 재분석 접수
+     * 현재 차수 재분석 접수
      */
     @Transactional
     public AgentReanalysisResponse reanalyze(AgentReanalysisRequest request, String loginId) {
-        // 선택된 차수의 문의를 잠그고 항상 최신 차수에서만 다음 차수를 만든다.
+        // 문의와 선택한 차수를 잠가 대화와 재분석이 겹치지 않도록 한다.
         Long inquiryId = inquiryProcessorRepository.findInquiryIdById(request.getProcessorId())
                 .orElseThrow(DataNotFoundException::new);
         Inquiry inquiry = inquiryRepository.findLockedById(inquiryId)
                 .orElseThrow(DataNotFoundException::new);
         User user = actorDirectory.user(loginId);
         validateAccess(inquiry, user);
-        InquiryProcessor latest = inquiryProcessorRepository.findFirstLockedByInquiry_IdOrderByWorkNoDesc(inquiry.getId())
+        InquiryProcessor processor = inquiryProcessorRepository.findLockedById(request.getProcessorId())
                 .orElseThrow(DataNotFoundException::new);
 
-        if (!latest.getId().equals(request.getProcessorId()) || inquiry.getInquiryStatus() != InquiryStatus.IN_PROGRESS
-                || !List.of(ProcessorStatus.COMPLETED, ProcessorStatus.FAILED).contains(latest.getStatus())) {
-            throw new ConflictException("최신 작업이 완료되거나 실패한 처리 중 문의에서만 다음 차수를 시작할 수 있습니다.");
+        if (processor.getStatus() != ProcessorStatus.READY
+                || List.of(InquiryStatus.COMPLETED, InquiryStatus.REJECTED).contains(inquiry.getInquiryStatus())) {
+            throw new ConflictException("실행 준비 상태의 작업 차수에서만 재분석할 수 있습니다.");
         }
 
         // 대화가 진행 중이면 분석과 같은 세션에서 겹치지 않도록 거부한다.
-        AgentSession session = latest.getAgentSession() == null ? workSession(inquiry.getId()) : latest.getAgentSession();
+        AgentSession session = processor.getAgentSession() == null ? workSession(inquiry.getId()) : processor.getAgentSession();
 
-        if (session != null) {
-            validateIdle(session);
+        if (session == null || !Boolean.TRUE.equals(session.getUseYn())) {
+            throw new ConflictException("재분석할 문의 작업 세션이 없습니다.");
         }
 
-        // 추가 질문 없이도 기존 대화에 기반해 다음 차수를 시작한다.
-        InquiryProcessor next = InquiryProcessor.builder()
-                .inquiry(inquiry).user(user).workNo(latest.getWorkNo() + 1).build();
+        validateIdle(session);
+        AgentAccount account = agentAccountRepository.findAvailableAccount(session.getAgentType(), user.getId())
+                .orElseThrow(() -> new ConflictException("사용 가능한 AI 계정이 없습니다."));
+        UserSetting setting = userSettingRepository.findByUser_Id(user.getId()).orElse(null);
 
-        if (session != null) {
-            next.connectAgentSession(session);
-        }
-
-        inquiryProcessorRepository.save(next);
+        // 기존 차수에서 요청자와 실행 계정을 새 분석 실행 이력으로 기록한다.
+        processor.connectAgentSession(session);
+        processor.restartAnalysis();
+        AgentExecution execution = agentExecutionRepository.save(AgentExecution.builder()
+                .agentSession(session).agentAccount(account).inquiryProcessor(processor).user(user)
+                .executionType("ANALYSIS")
+                .model(setting == null ? null : setting.getModel())
+                .reasoningEffort(setting == null ? null : setting.getReasoningEffort())
+                .build());
         applicationEventPublisher.publishEvent(new InquiryReanalysisRequestedEvent(
-                inquiry.getId(), next.getId(), request.getQuestion(), loginId));
-        return new AgentReanalysisResponse(next.getId().toString(), next.getWorkNo());
+                inquiry.getId(), processor.getId(), execution.getId(), request.getAdditionalInstructions(), loginId));
+        return new AgentReanalysisResponse(processor.getId().toString(), processor.getWorkNo());
     }
 
     /**

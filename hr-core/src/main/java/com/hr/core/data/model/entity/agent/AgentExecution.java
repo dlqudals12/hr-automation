@@ -96,6 +96,10 @@ public class AgentExecution extends BaseEntity {
     @Comment("AI 실행 종료 일시")
     private LocalDateTime completedAt;
 
+    @Column(name = "DURATION_SECONDS", insertable = false, updatable = false)
+    @Comment("AI 실행 소요 시간(초)")
+    private Long durationSeconds;
+
     /**
      * 분석 실행 생성
      */

@@ -23,7 +23,7 @@ public class InquiryRegisteredListener {
      * 문의 등록 이벤트 처리
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("aiInquiryRegisteredListenerExecutor")
+    @Async("aiTaskExecutor")
     public void onRegistered(InquiryRegisteredEvent event) {
         Long inquiryId = event.inquiryId();
 

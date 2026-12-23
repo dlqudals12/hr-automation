@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { AuthProvider, useAuth } from '../state/AuthContext.jsx'
 import AppShell from '../layout/AppShell.jsx'
 import LoginPage from '../pages/LoginPage.jsx'
@@ -14,11 +14,19 @@ import AgentSettingsPage from '../pages/AgentSettingsPage.jsx'
 import AgentInstructionPage from '../pages/AgentInstructionPage.jsx'
 import PendingFeaturePage from '../pages/PendingFeaturePage.jsx'
 import { catalogConfigs } from '../interfaces/catalog.js'
+import { inquiryDetailPath, inquiryDetailPattern } from './inquiryRoutes.js'
 
 function ProtectedRoutes() {
   const { token, ready } = useAuth()
   if (!ready) return <div className="prototype-login"><section>로그인 상태를 확인하는 중입니다.</section></div>
   return token ? <AppShell /> : <Navigate to="/login" replace />
+}
+
+function LegacyInquiryDetailRoute() {
+  const { scope, inquiryId } = useParams()
+  const { search, hash } = useLocation()
+  if (!['all', 'my', 'group'].includes(scope)) return <PendingFeaturePage />
+  return <Navigate to={inquiryDetailPath(inquiryId) + search + hash} state={{ inquiryListScope: scope }} replace />
 }
 
 function AppRoutes() {
@@ -32,7 +40,8 @@ function AppRoutes() {
       <Route path="/dashboard" element={<InquiryDashboardPage />} />
       <Route path="/inquiries/new" element={<InquiryRegisterPage />} />
       <Route path="/inquiries/:scope" element={<InquiryListPage />} />
-      <Route path="/inquiries/:scope/:inquiryId" element={<InquiryDetailPage />} />
+      <Route path={inquiryDetailPattern} element={<InquiryDetailPage />} />
+      <Route path="/inquiries/:scope/:inquiryId" element={<LegacyInquiryDetailRoute />} />
       <Route path="/users" element={<Navigate to="/catalog/users" replace />} />
       {Object.entries(catalogConfigs).map(([type, config]) =>
         <Route key={type} path={config.path} element={<CatalogPage type={type} />} />)}

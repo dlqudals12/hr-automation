@@ -70,6 +70,18 @@ public class AgentSessionMessage {
     @Comment("출력 토큰 사용량")
     private Long outputTokens;
 
+    @Column(name = "STARTED_AT")
+    @Comment("메시지의 AI 실행 시작 일시")
+    private LocalDateTime startedAt;
+
+    @Column(name = "COMPLETED_AT")
+    @Comment("메시지의 AI 실행 종료 일시")
+    private LocalDateTime completedAt;
+
+    @Column(name = "DURATION_SECONDS", insertable = false, updatable = false)
+    @Comment("메시지의 AI 실행 소요 시간(초)")
+    private Long durationSeconds;
+
     @Column(name = "CREATED_BY", nullable = false, updatable = false)
     @Comment("등록자 로그인 ID")
     private String createdBy;
@@ -79,12 +91,25 @@ public class AgentSessionMessage {
     private LocalDateTime createdAt;
 
     /**
+     * 메시지 실행 시각 기록
+     */
+    public void recordExecutionTiming() {
+        // 메시지에 연결된 실행의 시간 정보를 보존한다.
+        startedAt = agentExecution.getStartedAt();
+        completedAt = agentExecution.getCompletedAt();
+    }
+
+    /**
      * 식별자와 감사값 할당
      */
     @PrePersist
     protected void prepare() {
-        CustomUserDetails userDetails = AuthUtil.auth();
-        createdBy = userDetails == null ? "system" : userDetails.getLoginId();
+        // 실행에서 확인한 요청자가 있으면 저장 스레드의 인증 상태와 무관하게 사용한다.
+        if (createdBy == null) {
+            CustomUserDetails userDetails = AuthUtil.auth();
+            createdBy = userDetails == null ? "system" : userDetails.getLoginId();
+        }
+
         createdAt = LocalDateTime.now();
     }
 }

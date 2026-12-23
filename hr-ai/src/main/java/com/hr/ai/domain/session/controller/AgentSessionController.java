@@ -80,10 +80,10 @@ public class AgentSessionController {
     }
 
     /**
-     * 다음 차수 재분석 접수
+     * 현재 차수 재분석 접수
      */
-    @Operation(summary = "다음 작업 차수 생성 및 재분석 접수")
-    @ApiResponse(responseCode = "200", description = "생성된 차수", content = @Content(schema = @Schema(implementation = AgentReanalysisResponse.class)))
+    @Operation(summary = "실행 준비 상태의 기존 작업 차수 재분석 접수")
+    @ApiResponse(responseCode = "200", description = "재분석을 접수한 차수", content = @Content(schema = @Schema(implementation = AgentReanalysisResponse.class)))
     @Secured({"ROLE_USER", "ROLE_ADMIN"})
     @PostMapping("/processors/reanalyze")
     public SuccessResponse<AgentReanalysisResponse> reanalyze(@Valid @RequestBody AgentReanalysisRequest request, Authentication auth) {

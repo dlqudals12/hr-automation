@@ -89,9 +89,6 @@ public class AgentInstruction extends BaseEntity {
         this.content = content;
         this.useYn = useYn;
         applyProjects(projects);
-
-        // 프로젝트 연결만 바뀌어도 최종 수정일에 반영한다.
-        beforeUpdate();
     }
 
     /**

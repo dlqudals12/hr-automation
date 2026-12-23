@@ -7,6 +7,7 @@ import Icon from '../components/Icon.jsx'
 import InquiryRegisterPage from './InquiryRegisterPage.jsx'
 import { inquiryScopes, inquiryStatusLabels } from '../interfaces/inquiryApi.js'
 import { useAuth } from '../state/AuthContext.jsx'
+import { inquiryDetailPath } from '../router/inquiryRoutes.js'
 
 const labels = { all: '전체 문의', my: '내 문의', group: '그룹 문의' }
 const emptyFilters = { customerId: '', projectId: '', categoryId: '', assigneeId: '',
@@ -72,7 +73,7 @@ export default function InquiryListPage() {
             const assignee = (users.data || []).find(value => String(value.id) === String(item.userId))
             return <tr key={item.id}><td>{item.id}</td><td>{customer?.customerName || '-'}</td>
             <td>{project?.projectName || item.projectId}</td><td>{category?.categoryName || item.categoryId || '미분류'}</td>
-            <td className="prototype-table-title"><Link to={`/inquiries/${scope}/${item.id}`}>{item.title}</Link></td>
+            <td className="prototype-table-title"><Link to={inquiryDetailPath(item.id)} state={{ inquiryListScope: scope }}>{item.title}</Link></td>
             <td><WorkStatus value={item.inquiryStatus} /></td><td>{assignee?.userName || item.userId || '미지정'}</td>
             <td>{item.createdAt?.replace('T', ' ').slice(0, 16)}</td></tr>
           })}</tbody></table>

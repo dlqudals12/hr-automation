@@ -29,11 +29,15 @@ public class QAgentSessionMessage extends EntityPathBase<AgentSessionMessage> {
 
     public final NumberPath<Long> cachedInputTokens = createNumber("cachedInputTokens", Long.class);
 
+    public final DateTimePath<java.time.LocalDateTime> completedAt = createDateTime("completedAt", java.time.LocalDateTime.class);
+
     public final StringPath content = createString("content");
 
     public final DateTimePath<java.time.LocalDateTime> createdAt = createDateTime("createdAt", java.time.LocalDateTime.class);
 
     public final StringPath createdBy = createString("createdBy");
+
+    public final NumberPath<Long> durationSeconds = createNumber("durationSeconds", Long.class);
 
     public final NumberPath<Long> id = createNumber("id", Long.class);
 
@@ -44,6 +48,8 @@ public class QAgentSessionMessage extends EntityPathBase<AgentSessionMessage> {
     public final NumberPath<Long> outputTokens = createNumber("outputTokens", Long.class);
 
     public final StringPath role = createString("role");
+
+    public final DateTimePath<java.time.LocalDateTime> startedAt = createDateTime("startedAt", java.time.LocalDateTime.class);
 
     public final StringPath structuredData = createString("structuredData");
 

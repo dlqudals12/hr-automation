@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { settings, saveSettings } from '../api/auth.js'
 import Icon from '../components/Icon.jsx'
+import InquiryAnalysisNotifications from '../components/InquiryAnalysisNotifications.jsx'
 import { navigation, menuItems } from '../interfaces/navigation.js'
 import { useAuth } from '../state/AuthContext.jsx'
 import { useGlobalSse } from '../state/useGlobalSse.js'
@@ -52,5 +53,6 @@ export default function AppShell() {
           className={({ isActive }) => isActive ? 'active' : ''}><Icon name={item.icon || 'settings'} /><span>{item.label}</span></NavLink>)}
       </div>)}</aside>
     <main className="prototype-main"><Outlet /></main>
+    <InquiryAnalysisNotifications userId={user?.id} dark={dark} />
   </div>
 }

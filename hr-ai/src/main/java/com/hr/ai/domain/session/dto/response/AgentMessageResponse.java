@@ -36,6 +36,12 @@ public class AgentMessageResponse {
     private final String status;
     @Schema(description = "메시지 발생 시각")
     private final LocalDateTime createdAt;
+    @Schema(description = "AI 실행 시작 일시")
+    private final LocalDateTime startedAt;
+    @Schema(description = "AI 실행 종료 일시")
+    private final LocalDateTime completedAt;
+    @Schema(description = "AI 실행 소요 시간(초)")
+    private final Long durationSeconds;
     @Schema(description = "메시지 첨부 목록")
     private final List<AttachmentResponse> files;
 
@@ -56,6 +62,9 @@ public class AgentMessageResponse {
                 .messageType(message.getMessageType())
                 .content(message.getContent())
                 .createdAt(message.getCreatedAt())
+                .startedAt(message.getStartedAt())
+                .completedAt(message.getCompletedAt())
+                .durationSeconds(message.getDurationSeconds())
                 .files(files)
                 .build();
     }

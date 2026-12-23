@@ -3,10 +3,12 @@ package com.hr.ai.domain.agentaccount.processor;
 import com.hr.ai.domain.agentaccount.dto.AgentAuthSnapshot;
 import com.hr.ai.domain.analysis.dto.CategoryAnalysisRequest;
 import com.hr.ai.domain.analysis.dto.InquiryAnalysisRequest;
+import com.hr.ai.domain.analysis.dto.InquiryReanalysisRequest;
 import com.hr.ai.domain.agentaccount.dto.AgentDeviceCode;
 import com.hr.ai.domain.agentaccount.dto.AgentUsageSnapshot;
 import com.hr.ai.domain.agentaccount.dto.response.AgentResponse;
 import com.hr.ai.domain.agentaccount.dto.response.InquiryAnalysisResponse;
+import com.hr.ai.domain.agentaccount.dto.response.InquiryReanalysisResponse;
 import com.hr.core.data.model.entity.agent.AgentType;
 
 import java.nio.file.Path;
@@ -29,6 +31,8 @@ public interface AgentProcessor {
     AgentResponse<Long> inquiryCategoryAnalysis(CategoryAnalysisRequest request);
 
     AgentResponse<InquiryAnalysisResponse> inquiryAnalysis(InquiryAnalysisRequest request);
+
+    AgentResponse<InquiryReanalysisResponse> inquiryReanalysis(InquiryReanalysisRequest request);
 
     AgentResponse<String> chat(InquiryAnalysisRequest request, Consumer<String> onSessionOpened);
 
